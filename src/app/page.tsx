@@ -44,6 +44,7 @@ import {
   Zap,
   AlertCircle,
   AlertTriangle,
+  Trash2,
 } from "lucide-react";
 
 /* ──────────────────────────────────────────────────────────────
@@ -290,6 +291,10 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
   const [modalCadastro, setModalCadastro] = useState<ModalType>("none");
   const [mockClinicas, setMockClinicas] = useState<any[]>([]);
   const [mockEmpresas, setMockEmpresas] = useState<any[]>([]);
+
+  // Exclusão de Solicitação (IPA)
+  const [solicitacaoParaExcluir, setSolicitacaoParaExcluir] = useState<Solicitacao | null>(null);
+  const [isSubmittingDelete, setIsSubmittingDelete] = useState(false);
 
   // Form state
   const [formClinica, setFormClinica] = useState("");
@@ -1068,6 +1073,67 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
     await fetchDashboardData();
   }, [selectedId, solicitacoes, uploadedFile, uploadedFileSize, uploadedNF, uploadedNFSize]);
 
+  const handleConfirmarExclusao = useCallback(async () => {
+    if (!solicitacaoParaExcluir || !solicitacaoParaExcluir.db_id) return;
+    if (userRole !== "ipa") {
+      alert("Apenas usuários com perfil IPA podem excluir solicitações.");
+      return;
+    }
+    if (solicitacaoParaExcluir.statusFinanceiro === "Pago") {
+      alert("Esta solicitação já foi paga e não pode ser excluída.");
+      return;
+    }
+
+    setIsSubmittingDelete(true);
+    try {
+      // 1. Remover arquivos vinculados do storage se existirem
+      const filesToRemove: string[] = [];
+      if (solicitacaoParaExcluir.comprovante_url) {
+        filesToRemove.push(solicitacaoParaExcluir.comprovante_url);
+      }
+      if (solicitacaoParaExcluir.nota_fiscal_url) {
+        filesToRemove.push(solicitacaoParaExcluir.nota_fiscal_url);
+      }
+      if (filesToRemove.length > 0) {
+        try {
+          await supabase.storage.from("comprovantes").remove(filesToRemove);
+        } catch (storageErr) {
+          console.warn("Aviso ao remover arquivos do storage:", storageErr);
+        }
+      }
+
+      // 2. Remover colaboradores associados
+      await supabase
+        .from("colaboradores_solicitacao")
+        .delete()
+        .eq("solicitacao_id", solicitacaoParaExcluir.db_id);
+
+      // 3. Excluir a solicitação principal
+      const { error } = await supabase
+        .from("solicitacoes")
+        .delete()
+        .eq("id", solicitacaoParaExcluir.db_id);
+
+      if (error) throw error;
+
+      // 4. Fechar painel lateral se a solicitação excluída estiver aberta
+      if (selectedId === solicitacaoParaExcluir.id) {
+        setRightPanel("none");
+        setSelectedId(null);
+      }
+
+      const idExcluido = solicitacaoParaExcluir.id;
+      setSolicitacaoParaExcluir(null);
+      alert(`Solicitação ${idExcluido} excluída com sucesso!`);
+      await fetchDashboardData();
+    } catch (err: any) {
+      console.error("Erro ao excluir solicitação:", err);
+      alert("Erro ao excluir solicitação: " + (err.message || "Verifique as permissões de acesso"));
+    } finally {
+      setIsSubmittingDelete(false);
+    }
+  }, [solicitacaoParaExcluir, userRole, selectedId, fetchDashboardData]);
+
   const copyId = useCallback(() => {
     if (!selectedReq) return;
     navigator.clipboard.writeText(selectedReq.id);
@@ -1610,6 +1676,19 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                       label={item.statusIPA}
                                       variant={item.statusIPA === "Rascunho" ? "muted" : "default"}
                                     />
+                                    {userRole === "ipa" && item.statusFinanceiro !== "Pago" && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setSolicitacaoParaExcluir(item);
+                                        }}
+                                        className="p-1 rounded text-[#555] hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                                        title="Excluir solicitação"
+                                      >
+                                        <Trash2 size={12} />
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
                                 <div className="flex items-end justify-between gap-2 mt-0.5">
@@ -1665,10 +1744,25 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                     <td className="px-2 py-2 text-right">
                                       <div className="flex flex-col gap-0.5 items-end">
                                         <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
-                                        <StatusPill
-                                          label={item.statusIPA}
-                                          variant={item.statusIPA === "Rascunho" ? "muted" : "default"}
-                                        />
+                                        <div className="flex items-center gap-1">
+                                          <StatusPill
+                                            label={item.statusIPA}
+                                            variant={item.statusIPA === "Rascunho" ? "muted" : "default"}
+                                          />
+                                          {userRole === "ipa" && item.statusFinanceiro !== "Pago" && (
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                setSolicitacaoParaExcluir(item);
+                                              }}
+                                              className="p-1 rounded text-[#555] hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                                              title="Excluir solicitação"
+                                            >
+                                              <Trash2 size={11} />
+                                            </button>
+                                          )}
+                                        </div>
                                       </div>
                                     </td>
                                   </tr>
@@ -1694,11 +1788,17 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                   </th>
                                 )
                               )}
+                              {userRole === "ipa" && (
+                                <th className="w-16 px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">
+                                  Ações
+                                </th>
+                              )}
                             </tr>
                           </thead>
                           <tbody>
                             {solicitacoes.map((item) => {
                               const isActive = item.id === selectedId && rightPanel === "detalhes";
+                              const canDelete = userRole === "ipa" && item.statusFinanceiro !== "Pago";
                               return (
                                 <tr
                                   key={item.id}
@@ -1720,6 +1820,25 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                       variant={item.statusIPA === "Rascunho" ? "muted" : "default"}
                                     />
                                   </td>
+                                  {userRole === "ipa" && (
+                                    <td className="px-4 py-3 md:px-5 md:py-3 text-right">
+                                      {canDelete ? (
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setSolicitacaoParaExcluir(item);
+                                          }}
+                                          className="p-1.5 rounded-lg text-[#555] hover:text-red-400 hover:bg-red-500/10 transition-colors inline-flex items-center justify-center cursor-pointer"
+                                          title="Excluir solicitação"
+                                        >
+                                          <Trash2 size={13} />
+                                        </button>
+                                      ) : (
+                                        <span className="text-[10px] text-[#444] italic">Paga</span>
+                                      )}
+                                    </td>
+                                  )}
                                 </tr>
                               );
                             })}
@@ -2438,6 +2557,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                   onSave={handleSaveDetalhes}
                   onEdit={() => handleEdit(selectedReq.id)}
                   onAprovar={handleAprovarSolicitacao}
+                  onDelete={() => setSolicitacaoParaExcluir(selectedReq)}
                 />
               ) : null}
               </motion.aside>
@@ -2510,6 +2630,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                   onSave={handleSaveDetalhes}
                   onEdit={() => handleEdit(selectedReq.id)}
                   onAprovar={handleAprovarSolicitacao}
+                  onDelete={() => setSolicitacaoParaExcluir(selectedReq)}
                 />
               ) : null}
               </motion.aside>
@@ -2539,6 +2660,16 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
             }
             setModalCadastro("none");
           }}
+        />
+      )}
+
+      {/* ── MODAL DE CONFIRMAÇÃO DE EXCLUSÃO (IPA) ── */}
+      {solicitacaoParaExcluir && (
+        <ConfirmExcluirModal
+          solicitacao={solicitacaoParaExcluir}
+          isSubmitting={isSubmittingDelete}
+          onClose={() => setSolicitacaoParaExcluir(null)}
+          onConfirm={handleConfirmarExclusao}
         />
       )}
 
@@ -2996,6 +3127,7 @@ function DetalhesPanel({
   onSave,
   onEdit,
   onAprovar,
+  onDelete,
 }: {
   req: Solicitacao;
   onClose: () => void;
@@ -3014,6 +3146,7 @@ function DetalhesPanel({
   onSave: () => void;
   onEdit: () => void;
   onAprovar: () => void;
+  onDelete?: () => void;
 }) {
   const isPago = req.statusFinanceiro === "Pago";
   const canEditPayment = userRole === "financeiro";
@@ -3108,6 +3241,20 @@ function DetalhesPanel({
                 >
                   <Pencil size={12} className="text-[#3B82F6]" />
                   Editar dados da solicitação
+                </button>
+              </div>
+            )}
+
+            {/* Ação rápida de Exclusão para perfil IPA em solicitações não pagas */}
+            {userRole === "ipa" && req.statusFinanceiro !== "Pago" && onDelete && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={onDelete}
+                  className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/20 hover:border-red-500/40 text-[11px] font-medium transition-all cursor-pointer"
+                >
+                  <Trash2 size={12} className="text-red-400" />
+                  Excluir solicitação
                 </button>
               </div>
             )}
@@ -3700,6 +3847,95 @@ function CadastroEmpresaModal({
             className="bg-[#3B82F6] hover:bg-[#2563EB] disabled:bg-[#1a1a1a] disabled:text-[#555] text-white px-6 py-2 rounded-lg text-[12px] font-semibold transition-colors flex items-center gap-2"
           >
             {loading ? "Salvando..." : "Cadastrar e Selecionar"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Modal de Confirmação de Exclusão (IPA) ── */
+function ConfirmExcluirModal({
+  solicitacao,
+  isSubmitting,
+  onClose,
+  onConfirm,
+}: {
+  solicitacao: Solicitacao;
+  isSubmitting: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
+      <div className="bg-[#0c0c0c] border border-[#222] rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col">
+        <div className="h-14 px-5 sm:px-6 flex items-center justify-between border-b border-[#1a1a1a]">
+          <div className="flex items-center gap-2 text-red-400">
+            <AlertTriangle size={16} />
+            <h2 className="text-[13px] sm:text-[14px] font-semibold text-[#eee]">Excluir Solicitação</h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => !isSubmitting && onClose()}
+            className="p-1.5 text-[#555] hover:text-[#bbb] rounded-lg hover:bg-[#151515] transition-colors cursor-pointer"
+          >
+            <X size={15} />
+          </button>
+        </div>
+
+        <div className="p-5 sm:p-6 space-y-4">
+          <p className="text-[12px] text-[#aaa] leading-relaxed">
+            Tem certeza de que deseja excluir permanentemente a solicitação{" "}
+            <strong className="text-white font-mono">{solicitacao.id}</strong>?
+          </p>
+
+          <div className="bg-[#080808] border border-[#1a1a1a] rounded-xl p-3.5 space-y-2 text-[11px]">
+            <div className="flex justify-between">
+              <span className="text-[#666]">Clínica:</span>
+              <span className="text-[#ccc] font-medium text-right truncate ml-2">{solicitacao.clinica}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#666]">Cliente:</span>
+              <span className="text-[#ccc] font-medium text-right truncate ml-2">{solicitacao.cliente}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#666]">Valor:</span>
+              <span className="text-[#3B82F6] font-semibold">{brl(solicitacao.valor)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#666]">Status Pagamento:</span>
+              <span className="text-[#fbbf24] font-medium">{solicitacao.statusFinanceiro}</span>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-[#666] leading-relaxed">
+            Esta ação removerá todos os dados e colaboradores associados. Ela não pode ser desfeita.
+          </p>
+        </div>
+
+        <div className="px-5 sm:px-6 py-4 bg-[#090909] border-t border-[#1a1a1a] flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={onClose}
+            className="px-4 py-2 rounded-lg bg-[#141414] hover:bg-[#1a1a1a] text-[#888] hover:text-white border border-[#222] text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={onConfirm}
+            className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold text-[11px] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            {isSubmitting ? (
+              <span>Excluindo...</span>
+            ) : (
+              <>
+                <Trash2 size={12} />
+                <span>Confirmar Exclusão</span>
+              </>
+            )}
           </button>
         </div>
       </div>
