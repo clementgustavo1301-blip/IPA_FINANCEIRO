@@ -188,6 +188,7 @@ interface Solicitacao {
   id: string;
   clinica: string;
   cliente: string;
+  empresasList: string[];
   qtdColaboradores: number;
   valor: number;
   statusIPA: "Enviado" | "Rascunho" | "Aguardando NF" | "Concluído" | "Pendente Aprovação";
@@ -300,7 +301,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
   const [formClinica, setFormClinica] = useState("");
   const [formEstado, setFormEstado] = useState("Selecione");
   const [formCidade, setFormCidade] = useState("");
-  const [formCliente, setFormCliente] = useState("");
+  const [formClientes, setFormClientes] = useState<string[]>([]);
   const [formColabInput, setFormColabInput] = useState("");
   const [formColabs, setFormColabs] = useState<string[]>([]);
   const [formValor, setFormValor] = useState("R$ 0,00");
@@ -355,44 +356,80 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
     const { data: empresas } = await supabase.from('empresas_clientes').select('*').order('nome');
     if (empresas) setMockEmpresas(empresas);
 
-    // 3. Fetch Solicitacoes
-    const { data: sols } = await supabase
+    // 3. Fetch Solicitacoes (com suporte a múltiplas empresas e fallback retrocompatível)
+    let sols: any[] | null = null;
+    const { data: solsWithMulti, error: solsMultiErr } = await supabase
       .from('solicitacoes')
       .select(`
         *,
         clinicas (nome, chave_pix, recebedor_pix),
         empresas_clientes (nome),
+        solicitacao_empresas (
+          created_at,
+          empresa_cliente_id,
+          empresas_clientes (id, nome)
+        ),
         colaboradores_solicitacao (nome)
       `)
       .order('created_at', { ascending: false });
 
+    if (!solsMultiErr && solsWithMulti) {
+      sols = solsWithMulti;
+    } else {
+      const { data: solsFallback } = await supabase
+        .from('solicitacoes')
+        .select(`
+          *,
+          clinicas (nome, chave_pix, recebedor_pix),
+          empresas_clientes (nome),
+          colaboradores_solicitacao (nome)
+        `)
+        .order('created_at', { ascending: false });
+      sols = solsFallback;
+    }
+
     if (sols) {
-      const formattedSols: Solicitacao[] = sols.map((s: any) => ({
-        id: `#${s.visual_id.toString().padStart(4, '0')}`,
-        db_id: s.id, // Store real ID to update later
-        created_at: s.created_at,
-        clinica: s.clinicas?.nome || "Desconhecida",
-        cliente: s.empresas_clientes?.nome || "Desconhecida",
-        qtdColaboradores: s.qtd_colaboradores,
-        valor: Number(s.valor),
-        statusIPA: s.status_ipa,
-        statusFinanceiro: s.status_financeiro,
-        urgencia: calcularUrgenciaPorData(s.data_atendimento),
-        data: new Date(s.created_at).toLocaleDateString("pt-BR") + " — " + new Date(s.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-        data_atendimento: s.data_atendimento ? new Date(s.data_atendimento).toLocaleDateString("pt-BR", {timeZone: 'UTC'}) : undefined,
-        cidade: s.cidade,
-        estado: s.estado,
-        colaboradoresList: s.colaboradores_solicitacao?.map((c: any) => c.nome) || [],
-        comprovante_url: s.comprovante_url,
-        comprovante_size: s.comprovante_size,
-        nota_fiscal_url: s.nota_fiscal_url,
-        nota_fiscal_size: s.nota_fiscal_size,
-        solicitado_por_nome: s.solicitado_por_nome,
-        aprovado_por_nome: s.aprovado_por_nome,
-        observacao: s.observacao,
-        chave_pix: s.clinicas?.chave_pix,
-        recebedor_pix: s.clinicas?.recebedor_pix,
-      }));
+      const formattedSols: Solicitacao[] = sols.map((s: any) => {
+        const relEmpresas = Array.isArray(s.solicitacao_empresas)
+          ? [...s.solicitacao_empresas]
+              .sort((a: any, b: any) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime())
+              .map((se: any) => se.empresas_clientes?.nome)
+              .filter(Boolean)
+          : [];
+        const primaryEmpresa = s.empresas_clientes?.nome ? [s.empresas_clientes.nome] : [];
+        const empresasList: string[] = Array.from(
+          new Set(relEmpresas.length > 0 ? [...primaryEmpresa, ...relEmpresas] : primaryEmpresa)
+        );
+        const clienteFormatado = empresasList.length > 0 ? empresasList.join(", ") : "Desconhecida";
+
+        return {
+          id: `#${s.visual_id.toString().padStart(4, '0')}`,
+          db_id: s.id, // Store real ID to update later
+          created_at: s.created_at,
+          clinica: s.clinicas?.nome || "Desconhecida",
+          cliente: clienteFormatado,
+          empresasList,
+          qtdColaboradores: s.qtd_colaboradores,
+          valor: Number(s.valor),
+          statusIPA: s.status_ipa,
+          statusFinanceiro: s.status_financeiro,
+          urgencia: calcularUrgenciaPorData(s.data_atendimento),
+          data: new Date(s.created_at).toLocaleDateString("pt-BR") + " — " + new Date(s.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+          data_atendimento: s.data_atendimento ? new Date(s.data_atendimento).toLocaleDateString("pt-BR", {timeZone: 'UTC'}) : undefined,
+          cidade: s.cidade,
+          estado: s.estado,
+          colaboradoresList: s.colaboradores_solicitacao?.map((c: any) => c.nome) || [],
+          comprovante_url: s.comprovante_url,
+          comprovante_size: s.comprovante_size,
+          nota_fiscal_url: s.nota_fiscal_url,
+          nota_fiscal_size: s.nota_fiscal_size,
+          solicitado_por_nome: s.solicitado_por_nome,
+          aprovado_por_nome: s.aprovado_por_nome,
+          observacao: s.observacao,
+          chave_pix: s.clinicas?.chave_pix,
+          recebedor_pix: s.clinicas?.recebedor_pix,
+        };
+      });
       setSolicitacoes(formattedSols);
     }
 
@@ -628,6 +665,16 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
   // Handlers
   const openNovaSolicitacao = useCallback(() => {
     setSelectedId(null);
+    setFormClinica("");
+    setFormClientes([]);
+    setFormColabs([]);
+    setFormColabInput("");
+    setFormValor("R$ 0,00");
+    setFormPix("");
+    setFormRecebedorPix("");
+    setFormCidade("");
+    setFormEstado("Selecione");
+    setFormObservacao("");
     const today = new Date();
     const y = today.getFullYear();
     const m = String(today.getMonth() + 1).padStart(2, "0");
@@ -662,8 +709,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
     setRightPanel("none");
     setSelectedId(null);
     setFormColabs([]);
+    setFormColabInput("");
     setFormClinica("");
-    setFormCliente("");
+    setFormClientes([]);
     setFormValor("R$ 0,00");
     setFormPix("");
     setFormRecebedorPix("");
@@ -676,6 +724,16 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
     setUploadedFileSize(null);
     setUploadedNF(null);
     setUploadedNFSize(null);
+  }, []);
+
+  const addEmpresaCliente = useCallback((nome: string) => {
+    const trimmed = nome.trim();
+    if (!trimmed) return;
+    setFormClientes(prev => (prev.includes(trimmed) ? prev : [...prev, trimmed]));
+  }, []);
+
+  const removeEmpresaCliente = useCallback((nome: string) => {
+    setFormClientes(prev => prev.filter(item => item !== nome));
   }, []);
 
   const addColab = useCallback(() => {
@@ -695,7 +753,13 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
     
     setSelectedId(id);
     setFormClinica(current.clinica);
-    setFormCliente(current.cliente);
+    setFormClientes(
+      current.empresasList && current.empresasList.length > 0
+        ? current.empresasList
+        : current.cliente && current.cliente !== "Desconhecida"
+        ? [current.cliente]
+        : []
+    );
     setFormEstado(current.estado);
     setFormCidade(current.cidade);
     setFormValor(brl(current.valor));
@@ -728,9 +792,18 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
     if (isSubmitting) return;
 
     const clinicaDb = mockClinicas.find(c => c.nome === formClinica);
-    const empresaDb = userRole === "empresa" ? { id: "resolve-later", nome: "" } : mockEmpresas.find(c => c.nome === formCliente);
     if (!clinicaDb) return alert("Selecione a clínica terceirizada.");
-    if (userRole !== "empresa" && !empresaDb) return alert("Selecione a empresa cliente.");
+
+    const empresasSelecionadasDb =
+      userRole === "empresa"
+        ? []
+        : formClientes
+            .map(nome => mockEmpresas.find(c => c.nome === nome))
+            .filter((c): c is NonNullable<typeof c> => Boolean(c));
+
+    if (userRole !== "empresa" && empresasSelecionadasDb.length === 0) {
+      return alert("Adicione pelo menos uma empresa cliente.");
+    }
 
     setIsSubmitting(true);
 
@@ -761,6 +834,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
         }
 
         let finalEmpresaId = "";
+        let finalEmpresaIds: string[] = [];
         let finalEstado = (formEstado && formEstado !== "Selecione") ? formEstado : (clinicaDb.estado || "RN");
         let finalCidade = (formCidade && formCidade !== "Desconhecida" && formCidade.trim() !== "") ? formCidade : (clinicaDb.cidade || "Natal");
 
@@ -804,14 +878,15 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
             setIsSubmitting(false);
             return;
           }
+          finalEmpresaIds = [finalEmpresaId];
         } else {
-          const empresaDb = mockEmpresas.find(c => c.nome === formCliente);
-          if (!empresaDb) {
-            alert("Selecione a empresa cliente.");
+          if (empresasSelecionadasDb.length === 0) {
+            alert("Adicione pelo menos uma empresa cliente.");
             setIsSubmitting(false);
             return;
           }
-          finalEmpresaId = empresaDb.id;
+          finalEmpresaId = empresasSelecionadasDb[0].id;
+          finalEmpresaIds = Array.from(new Set(empresasSelecionadasDb.map(e => e.id)));
         }
 
         if (rightPanel === "editar" && selectedId) {
@@ -831,6 +906,32 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
             }).eq('id', current.db_id);
 
             if (solError) throw solError;
+
+            // Sincronizar múltiplas empresas vinculadas
+            const { error: delEmpError } = await supabase
+              .from('solicitacao_empresas')
+              .delete()
+              .eq('solicitacao_id', current.db_id);
+
+            if (!delEmpError && finalEmpresaIds.length > 0) {
+              const empresasRelData = finalEmpresaIds.map(empId => ({
+                solicitacao_id: current.db_id,
+                empresa_cliente_id: empId,
+              }));
+              const { error: insEmpError } = await supabase
+                .from('solicitacao_empresas')
+                .insert(empresasRelData);
+
+              if (insEmpError) {
+                console.warn("Aviso ao vincular múltiplas empresas:", insEmpError.message);
+                if (finalEmpresaIds.length > 1) {
+                  alert("Atenção: execute o script INSTALL_SUPABASE_9_MULTIPLAS_EMPRESAS.sql no Supabase para persistir múltiplas empresas por solicitação.");
+                }
+              }
+            } else if (delEmpError && finalEmpresaIds.length > 1) {
+              console.warn("Tabela solicitacao_empresas pendente:", delEmpError.message);
+              alert("Atenção: execute o script INSTALL_SUPABASE_9_MULTIPLAS_EMPRESAS.sql no Supabase para persistir múltiplas empresas por solicitação.");
+            }
 
             // Re-create colaboradores (delete old and insert new)
             const { error: delColabsError } = await supabase.from('colaboradores_solicitacao').delete().eq('solicitacao_id', current.db_id);
@@ -865,6 +966,24 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
 
           if (solError) throw solError;
 
+          // Vincular empresas selecionadas na tabela associativa
+          if (finalEmpresaIds.length > 0) {
+            const empresasRelData = finalEmpresaIds.map(empId => ({
+              solicitacao_id: novaSol.id,
+              empresa_cliente_id: empId,
+            }));
+            const { error: insEmpError } = await supabase
+              .from('solicitacao_empresas')
+              .insert(empresasRelData);
+
+            if (insEmpError) {
+              console.warn("Aviso ao vincular múltiplas empresas:", insEmpError.message);
+              if (finalEmpresaIds.length > 1) {
+                alert("Atenção: a solicitação foi criada com a primeira empresa, mas para salvar múltiplas empresas execute o script INSTALL_SUPABASE_9_MULTIPLAS_EMPRESAS.sql no Supabase.");
+              }
+            }
+          }
+
           // Create colaboradores
           if (finalColabs.length > 0) {
             const colabsData = finalColabs.map(nome => ({
@@ -889,9 +1008,10 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
         // Reset form
         setFormClinica("");
         setFormCidade("");
-        setFormCliente("");
+        setFormClientes([]);
         setFormValor("R$ 0,00");
         setFormColabs([]);
+        setFormColabInput("");
         setFormPix("");
         setFormRecebedorPix("");
         setFormDataAtendimento("");
@@ -903,7 +1023,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
         setIsSubmitting(false);
       }
     },
-    [formClinica, formCliente, formColabs, formValor, formPix, formRecebedorPix, formCidade, formEstado, mockClinicas, mockEmpresas, rightPanel, selectedId, solicitacoes, formColabInput, formDataAtendimento, formObservacao, formUrgencia, isSubmitting, userRole, userName, session, fetchDashboardData]
+    [formClinica, formClientes, formColabs, formValor, formPix, formRecebedorPix, formCidade, formEstado, mockClinicas, mockEmpresas, rightPanel, selectedId, solicitacoes, formColabInput, formDataAtendimento, formObservacao, formUrgencia, isSubmitting, userRole, userName, session, fetchDashboardData]
   );
 
   const togglePayment = useCallback(async () => {
@@ -969,7 +1089,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
             const msgText = `*CONFIRMAÇÃO DE PAGAMENTO - SGF*\n\n` +
               `A solicitação *#${current.id}* foi marcada como *PAGA* pelo Financeiro.\n\n` +
               `*Clínica:* ${current.clinica}\n` +
-              `*Empresa Cliente:* ${current.cliente}\n` +
+              `*${current.empresasList && current.empresasList.length > 1 ? "Empresas Clientes" : "Empresa Cliente"}:* ${current.cliente}\n` +
               `*Valor:* ${brl(current.valor)}\n` +
               `*Urgência:* ${formatUrgenciaInfo(current.urgencia).label} (${formatUrgenciaInfo(current.urgencia).prazo})\n` +
               `*Data Atendimento:* ${current.data_atendimento || current.data}\n` +
@@ -1102,7 +1222,12 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
         }
       }
 
-      // 2. Remover colaboradores associados
+      // 2. Remover vínculos de empresas e colaboradores associados
+      await supabase
+        .from("solicitacao_empresas")
+        .delete()
+        .eq("solicitacao_id", solicitacaoParaExcluir.db_id);
+
       await supabase
         .from("colaboradores_solicitacao")
         .delete()
@@ -1461,9 +1586,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                     <p className="text-[12px] font-semibold text-[#eee] truncate leading-tight">
                                       {item.clinica}
                                     </p>
-                                    <p className="text-[10px] text-[#666] truncate mt-0.5">
-                                      {item.cliente}
-                                    </p>
+                                    <div className="text-[10px] text-[#666] mt-0.5 flex items-center min-w-0">
+                                      <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
+                                    </div>
                                   </div>
                                   <div className="text-right shrink-0">
                                     <span className="text-[12px] font-bold text-[#3B82F6]">
@@ -1503,7 +1628,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                     <td className="px-2 py-2 font-mono text-[10px] text-[#555] truncate">{item.id}</td>
                                     <td className="px-2 py-2 min-w-0">
                                       <div className="font-medium text-[#ddd] text-[11px] truncate leading-tight">{item.clinica}</div>
-                                      <div className="text-[9px] text-[#666] truncate mt-0.5">{item.cliente}</div>
+                                      <div className="text-[9px] text-[#666] mt-0.5 flex items-center min-w-0">
+                                        <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
+                                      </div>
                                     </td>
                                     <td className="px-2 py-2 text-[#888] font-medium text-right text-[10px] truncate">{brl(item.valor)}</td>
                                     <td className="px-2 py-2 text-right">
@@ -1559,7 +1686,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                 >
                                   <td className="px-4 py-3 md:px-5 md:py-3 font-mono text-[11px] text-[#555]">{item.id}</td>
                                   <td className="px-4 py-3 md:px-5 md:py-3 font-medium text-[#ddd]">{item.clinica}</td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3 text-[#666]">{item.cliente}</td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3 text-[#666] max-w-[260px]">
+                                    <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} />
+                                  </td>
                                   <td className="px-4 py-3 md:px-5 md:py-3 text-[#888] font-medium">{brl(item.valor)}</td>
                                   <td className="px-4 py-3 md:px-5 md:py-3">
                                     <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
@@ -1696,9 +1825,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                     <p className="text-[12px] font-semibold text-[#eee] truncate leading-tight">
                                       {item.clinica}
                                     </p>
-                                    <p className="text-[10px] text-[#666] truncate mt-0.5">
-                                      {item.cliente}
-                                    </p>
+                                    <div className="text-[10px] text-[#666] mt-0.5 flex items-center min-w-0">
+                                      <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
+                                    </div>
                                   </div>
                                   <div className="text-right shrink-0">
                                     <span className="text-[12px] font-bold text-[#3B82F6]">
@@ -1738,7 +1867,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                     <td className="px-2 py-2 font-mono text-[10px] text-[#555] truncate">{item.id}</td>
                                     <td className="px-2 py-2 min-w-0">
                                       <div className="font-medium text-[#ddd] text-[11px] truncate leading-tight">{item.clinica}</div>
-                                      <div className="text-[9px] text-[#666] truncate mt-0.5">{item.cliente}</div>
+                                      <div className="text-[9px] text-[#666] mt-0.5 flex items-center min-w-0">
+                                        <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
+                                      </div>
                                     </td>
                                     <td className="px-2 py-2 text-[#888] font-medium text-right text-[10px] truncate">{brl(item.valor)}</td>
                                     <td className="px-2 py-2 text-right">
@@ -1809,7 +1940,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                 >
                                   <td className="px-4 py-3 md:px-5 md:py-3 font-mono text-[11px] text-[#555]">{item.id}</td>
                                   <td className="px-4 py-3 md:px-5 md:py-3 font-medium text-[#ddd]">{item.clinica}</td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3 text-[#666]">{item.cliente}</td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3 text-[#666] max-w-[260px]">
+                                    <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} />
+                                  </td>
                                   <td className="px-4 py-3 md:px-5 md:py-3 text-[#888] font-medium">{brl(item.valor)}</td>
                                   <td className="px-4 py-3 md:px-5 md:py-3">
                                     <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
@@ -2030,9 +2163,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                       <p className="text-[12px] font-semibold text-[#eee] truncate leading-tight">
                                         {item.clinica}
                                       </p>
-                                      <p className="text-[10px] text-[#666] truncate mt-0.5">
-                                        {item.cliente}
-                                      </p>
+                                      <div className="text-[10px] text-[#666] mt-0.5 flex items-center min-w-0">
+                                        <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
+                                      </div>
                                     </div>
                                     <div className="text-right shrink-0">
                                       <span className="text-[12px] font-bold text-[#3B82F6]">
@@ -2072,7 +2205,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                       <td className="px-2 py-2 font-mono text-[10px] text-[#555] truncate">{item.id}</td>
                                       <td className="px-2 py-2 min-w-0">
                                         <div className="font-medium text-[#ddd] text-[11px] truncate leading-tight">{item.clinica}</div>
-                                        <div className="text-[9px] text-[#666] truncate mt-0.5">{item.cliente}</div>
+                                        <div className="text-[9px] text-[#666] mt-0.5 flex items-center min-w-0">
+                                          <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
+                                        </div>
                                       </td>
                                       <td className="px-2 py-2 text-[#888] font-medium text-right text-[10px] truncate">{brl(item.valor)}</td>
                                       <td className="px-2 py-2 text-right">
@@ -2121,7 +2256,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                   >
                                     <td className="px-4 py-3 md:px-5 md:py-3 font-mono text-[11px] text-[#555]">{item.id}</td>
                                     <td className="px-4 py-3 md:px-5 md:py-3 font-medium text-[#ddd]">{item.clinica}</td>
-                                    <td className="px-4 py-3 md:px-5 md:py-3 text-[#666]">{item.cliente}</td>
+                                    <td className="px-4 py-3 md:px-5 md:py-3 text-[#666] max-w-[260px]">
+                                      <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} />
+                                    </td>
                                     <td className="px-4 py-3 md:px-5 md:py-3 text-[#888] font-medium">{brl(item.valor)}</td>
                                     <td className="px-4 py-3 md:px-5 md:py-3">
                                       <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
@@ -2516,8 +2653,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                   setFormEstado={setFormEstado}
                   formCidade={formCidade}
                   setFormCidade={setFormCidade}
-                  formCliente={formCliente}
-                  setFormCliente={setFormCliente}
+                  formClientes={formClientes}
+                  addEmpresaCliente={addEmpresaCliente}
+                  removeEmpresaCliente={removeEmpresaCliente}
                   formColabInput={formColabInput}
                   setFormColabInput={setFormColabInput}
                   formColabs={formColabs}
@@ -2589,8 +2727,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                   setFormEstado={setFormEstado}
                   formCidade={formCidade}
                   setFormCidade={setFormCidade}
-                  formCliente={formCliente}
-                  setFormCliente={setFormCliente}
+                  formClientes={formClientes}
+                  addEmpresaCliente={addEmpresaCliente}
+                  removeEmpresaCliente={removeEmpresaCliente}
                   formColabInput={formColabInput}
                   setFormColabInput={setFormColabInput}
                   formColabs={formColabs}
@@ -2653,10 +2792,16 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                if (newData.chave_pix) setFormPix(newData.chave_pix);
                if ((newData as any).recebedor_pix) setFormRecebedorPix((newData as any).recebedor_pix);
             } else {
-               setMockEmpresas([...mockEmpresas, { ...newData }]);
-               setFormCliente(newData.nome);
-               if (newData.uf) setFormEstado(newData.uf);
-               if (newData.municipio) setFormCidade(newData.municipio);
+               setMockEmpresas(prev =>
+                 prev.some(emp => emp.id === newData.id || emp.nome === newData.nome)
+                   ? prev
+                   : [...prev, { ...newData }]
+               );
+               addEmpresaCliente(newData.nome);
+               if (!formClinica) {
+                 if (newData.uf) setFormEstado(newData.uf);
+                 if (newData.municipio) setFormCidade(newData.municipio);
+               }
             }
             setModalCadastro("none");
           }}
@@ -2816,6 +2961,38 @@ function InputField({
   );
 }
 
+/* ── Resumo de Empresas Clientes (Tabelas e Cards) ── */
+function EmpresasResumo({
+  empresasList,
+  fallback,
+  compact = false,
+}: {
+  empresasList?: string[];
+  fallback: string;
+  compact?: boolean;
+}) {
+  const list = empresasList && empresasList.length > 0 ? empresasList : [fallback];
+  if (list.length <= 1) {
+    return <span className="truncate">{list[0] || fallback}</span>;
+  }
+
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 max-w-full min-w-0"
+      title={list.join(" • ")}
+    >
+      <span className="truncate">{list.join(", ")}</span>
+      <span
+        className={`shrink-0 font-mono font-semibold rounded border border-[#3B82F6]/25 bg-[#3B82F6]/10 text-[#3B82F6] ${
+          compact ? "text-[8px] px-1 py-0" : "text-[9px] px-1.5 py-0.5"
+        }`}
+      >
+        {list.length} emp.
+      </span>
+    </span>
+  );
+}
+
 /* ── Nova Solicitação Panel ── */
 function NovaSolicitacaoPanel({
   isEditing,
@@ -2830,8 +3007,9 @@ function NovaSolicitacaoPanel({
   setFormEstado,
   formCidade,
   setFormCidade,
-  formCliente,
-  setFormCliente,
+  formClientes,
+  addEmpresaCliente,
+  removeEmpresaCliente,
   formColabInput,
   setFormColabInput,
   formColabs,
@@ -2863,8 +3041,9 @@ function NovaSolicitacaoPanel({
   setFormEstado: (v: string) => void;
   formCidade: string;
   setFormCidade: (v: string) => void;
-  formCliente: string;
-  setFormCliente: (v: string) => void;
+  formClientes: string[];
+  addEmpresaCliente: (nome: string) => void;
+  removeEmpresaCliente: (nome: string) => void;
   formColabInput: string;
   setFormColabInput: (v: string) => void;
   formColabs: string[];
@@ -3004,26 +3183,76 @@ function NovaSolicitacaoPanel({
             </div>
           </div>
 
-          {/* Empresa (Oculto para Empresa) */}
+          {/* Empresas Clientes (Oculto para Empresa) */}
           {userRole !== "empresa" && (
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-[#999]">Empresa Cliente</label>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-semibold text-[#999]">Empresas Clientes</label>
+                {formClientes.length > 0 && (
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#3B82F6]/10 border border-[#3B82F6]/25 text-[#3B82F6]">
+                    {formClientes.length} {formClientes.length === 1 ? "empresa" : "empresas"}
+                  </span>
+                )}
+              </div>
               <div className="flex gap-2">
                 <div className="relative flex-1">
                   <select
-                    value={formCliente}
-                    onChange={(e) => setFormCliente(e.target.value)}
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        addEmpresaCliente(e.target.value);
+                      }
+                    }}
                     className="w-full appearance-none bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] outline-none transition-colors cursor-pointer"
                   >
-                    <option value="">Selecione uma empresa...</option>
-                    {mockEmpresas.map(c => <option key={c.id} value={c.nome}>{c.nome}</option>)}
+                    <option value="">
+                      {formClientes.length === 0
+                        ? "Selecione uma empresa..."
+                        : "+ Adicionar outra empresa..."}
+                    </option>
+                    {mockEmpresas
+                      .filter(c => !formClientes.includes(c.nome))
+                      .map(c => (
+                        <option key={c.id} value={c.nome}>{c.nome}</option>
+                      ))}
                   </select>
                   <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#444] pointer-events-none" />
                 </div>
-                <button type="button" onClick={() => onOpenCadastro("empresa")} className="w-9 h-9 bg-[#111] border border-[#1a1a1a] hover:border-[#333] text-[#666] hover:text-white rounded-lg flex items-center justify-center transition-colors shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onOpenCadastro("empresa")}
+                  title="Cadastrar nova Empresa Cliente"
+                  className="w-9 h-9 bg-[#111] border border-[#1a1a1a] hover:border-[#333] text-[#666] hover:text-white rounded-lg flex items-center justify-center transition-colors shrink-0"
+                >
                   <Plus size={15} />
                 </button>
               </div>
+              {formClientes.length > 0 && (
+                <div className="space-y-1">
+                  {formClientes.map((nome) => (
+                    <div
+                      key={nome}
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#080808] border border-[#1a1a1a] text-[11px] text-[#ccc]"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Building2 size={12} className="text-[#3B82F6] shrink-0" />
+                        <span className="truncate">{nome}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeEmpresaCliente(nome)}
+                        title="Remover empresa"
+                        className="text-[#555] hover:text-[#EF4444] transition-colors shrink-0 cursor-pointer"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p className="text-[10px] text-[#555]">
+                Você pode adicionar mais de uma empresa para a mesma clínica.
+              </p>
             </div>
           )}
 
@@ -3184,7 +3413,24 @@ function DetalhesPanel({
             {req.recebedor_pix && (
               <MetaRow icon={<Users size={14} />} label="Recebedor PIX" value={req.recebedor_pix} />
             )}
-            <MetaRow icon={<Building2 size={14} />} label="Empresa Cliente" value={req.cliente} />
+            {req.empresasList && req.empresasList.length > 1 ? (
+              <>
+                <MetaRow
+                  icon={<Building2 size={14} />}
+                  label="Empresas Clientes"
+                  value={`${req.empresasList.length} empresas`}
+                />
+                <div className="pl-6 pt-0.5 flex flex-col gap-1">
+                  {req.empresasList.map((emp, i) => (
+                    <span key={i} className="text-[11px] text-[#888] before:content-['•'] before:text-[#3B82F6] before:mr-1.5">
+                      {emp}
+                    </span>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <MetaRow icon={<Building2 size={14} />} label="Empresa Cliente" value={req.cliente} />
+            )}
             {(req.cidade || req.estado) && (
               <MetaRow icon={<MapPin size={14} />} label="Localidade" value={`${req.cidade || ''}${req.cidade && req.estado ? ' - ' : ''}${req.estado || ''}`} />
             )}
@@ -3894,9 +4140,11 @@ function ConfirmExcluirModal({
               <span className="text-[#666]">Clínica:</span>
               <span className="text-[#ccc] font-medium text-right truncate ml-2">{solicitacao.clinica}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#666]">Cliente:</span>
-              <span className="text-[#ccc] font-medium text-right truncate ml-2">{solicitacao.cliente}</span>
+            <div className="flex justify-between gap-3">
+              <span className="text-[#666] shrink-0">
+                {solicitacao.empresasList && solicitacao.empresasList.length > 1 ? "Empresas:" : "Cliente:"}
+              </span>
+              <span className="text-[#ccc] font-medium text-right">{solicitacao.cliente}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-[#666]">Valor:</span>
