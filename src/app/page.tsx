@@ -1408,7 +1408,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
       {/* ═══ MAIN CONTENT AREA ═══ */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <header className="h-14 sm:h-16 border-b border-[#1a1a1a] bg-[#080808] flex items-center justify-between px-3 sm:px-4 md:px-6 shrink-0">
+        <header className="h-14 sm:h-16 border-b border-[#1a1a1a] bg-[#080808] flex items-center justify-between px-3 sm:px-5 md:px-6 lg:px-8 shrink-0">
           <div className="flex items-center gap-2 sm:gap-3">
             {/* Hamburger for mobile */}
             <button 
@@ -1450,9 +1450,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
           <section className="flex-1 min-w-0 overflow-y-auto no-scrollbar flex flex-col">
             <AnimatePresence mode="wait">
             {activeTab === "dashboard" && (
-              <motion.div key="dashboard" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} transition={{ type: "spring", bounce: 0, duration: 0.4 }} className="p-2.5 sm:p-4 md:p-6 space-y-2.5 sm:space-y-4 md:space-y-5 max-w-[1200px]">
+              <motion.div key="dashboard" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} transition={{ type: "spring", bounce: 0, duration: 0.4 }} className="w-full p-2.5 sm:p-5 md:p-6 lg:px-8 lg:py-6 space-y-2.5 sm:space-y-4 md:space-y-5">
                 {/* STAT CARDS */}
-                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 lg:gap-4">
                   <StatCard
                     label="Solicitações"
                     value={String(totalSolicitacoes).padStart(2, "0")}
@@ -1661,16 +1661,13 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                         <table className="w-full text-left">
                           <thead>
                             <tr className="border-b border-[#1a1a1a]">
-                              {["ID", "Clínica", "Empresa Cliente", "Valor", "Urgência", "Status IPA", "Status Financeiro"].map(
-                                (th) => (
-                                  <th
-                                    key={th}
-                                    className="px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap"
-                                  >
-                                    {th}
-                                  </th>
-                                )
-                              )}
+                              <th className="w-[90px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">ID</th>
+                              <th className="w-[28%] min-w-[200px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Clínica</th>
+                              <th className="w-[27%] min-w-[200px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Empresa Cliente</th>
+                              <th className="w-[13%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Valor</th>
+                              <th className="w-[9%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-center">Urgência</th>
+                              <th className="w-[12%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Status IPA</th>
+                              <th className="w-[11%] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">Status Financeiro</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1680,26 +1677,26 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                 <tr
                                   key={item.id}
                                   onClick={() => openDetalhes(item.id)}
-                                  className={`border-b border-[#1a1a1a]/50 cursor-pointer text-[12px] spring-hover ${
+                                  className={`border-b border-[#1a1a1a]/50 cursor-pointer text-[12px] transition-colors duration-150 ${
                                     isActive ? "bg-[#111]" : "hover:bg-[#0f0f0f]"
                                   }`}
                                 >
-                                  <td className="px-4 py-3 md:px-5 md:py-3 font-mono text-[11px] text-[#555]">{item.id}</td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3 font-medium text-[#ddd]">{item.clinica}</td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3 text-[#666] max-w-[260px]">
+                                  <td className="px-4 py-3 md:px-6 md:py-3.5 font-mono text-[11px] text-[#555] whitespace-nowrap">{item.id}</td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 font-medium text-[#ddd]">{item.clinica}</td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#777]">
                                     <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} />
                                   </td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3 text-[#888] font-medium">{brl(item.valor)}</td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3">
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#999] font-medium whitespace-nowrap tabular-nums">{brl(item.valor)}</td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 text-center">
                                     <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
                                   </td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3">
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
                                     <StatusPill
                                       label={item.statusIPA}
                                       variant={item.statusIPA === "Rascunho" ? "muted" : "default"}
                                     />
                                   </td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3">
+                                  <td className="px-4 py-3 md:px-6 md:py-3.5 text-right whitespace-nowrap">
                                     <StatusPill
                                       label={item.statusFinanceiro}
                                       variant={
@@ -1724,7 +1721,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
             )}
 
             {activeTab === "ipa" && (
-              <motion.div key="ipa" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} transition={{ type: "spring", bounce: 0, duration: 0.4 }} className="p-2.5 sm:p-4 md:p-6 space-y-2.5 sm:space-y-4 md:space-y-5 max-w-[1200px]">
+              <motion.div key="ipa" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} transition={{ type: "spring", bounce: 0, duration: 0.4 }} className="w-full p-2.5 sm:p-5 md:p-6 lg:px-8 lg:py-6 space-y-2.5 sm:space-y-4 md:space-y-5">
                 {/* TABLE / CARDS CONTAINER */}
                 <div className="bg-[#0c0c0c] border border-[#1a1a1a] rounded-xl overflow-hidden">
                   {/* Table Header */}
@@ -1909,18 +1906,14 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                         <table className="w-full text-left">
                           <thead>
                             <tr className="border-b border-[#1a1a1a]">
-                              {["ID", "Clínica", "Empresa Cliente", "Valor", "Urgência", "Status IPA"].map(
-                                (th) => (
-                                  <th
-                                    key={th}
-                                    className="px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap"
-                                  >
-                                    {th}
-                                  </th>
-                                )
-                              )}
+                              <th className="w-[90px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">ID</th>
+                              <th className="w-[30%] min-w-[200px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Clínica</th>
+                              <th className="w-[30%] min-w-[200px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Empresa Cliente</th>
+                              <th className="w-[13%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Valor</th>
+                              <th className="w-[10%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-center">Urgência</th>
+                              <th className={`px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap ${userRole !== "ipa" ? "text-right md:px-6" : ""}`}>Status IPA</th>
                               {userRole === "ipa" && (
-                                <th className="w-16 px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">
+                                <th className="w-[88px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">
                                   Ações
                                 </th>
                               )}
@@ -1934,27 +1927,27 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                 <tr
                                   key={item.id}
                                   onClick={() => openDetalhes(item.id)}
-                                  className={`border-b border-[#1a1a1a]/50 cursor-pointer text-[12px] spring-hover ${
+                                  className={`border-b border-[#1a1a1a]/50 cursor-pointer text-[12px] transition-colors duration-150 ${
                                     isActive ? "bg-[#111]" : "hover:bg-[#0f0f0f]"
                                   }`}
                                 >
-                                  <td className="px-4 py-3 md:px-5 md:py-3 font-mono text-[11px] text-[#555]">{item.id}</td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3 font-medium text-[#ddd]">{item.clinica}</td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3 text-[#666] max-w-[260px]">
+                                  <td className="px-4 py-3 md:px-6 md:py-3.5 font-mono text-[11px] text-[#555] whitespace-nowrap">{item.id}</td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 font-medium text-[#ddd]">{item.clinica}</td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#777]">
                                     <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} />
                                   </td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3 text-[#888] font-medium">{brl(item.valor)}</td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3">
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#999] font-medium whitespace-nowrap tabular-nums">{brl(item.valor)}</td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 text-center">
                                     <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
                                   </td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3">
+                                  <td className={`px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap ${userRole !== "ipa" ? "text-right md:px-6" : ""}`}>
                                     <StatusPill
                                       label={item.statusIPA}
                                       variant={item.statusIPA === "Rascunho" ? "muted" : "default"}
                                     />
                                   </td>
                                   {userRole === "ipa" && (
-                                    <td className="px-4 py-3 md:px-5 md:py-3 text-right">
+                                    <td className="px-4 py-3 md:px-6 md:py-3.5 text-right whitespace-nowrap">
                                       {canDelete ? (
                                         <button
                                           type="button"
@@ -1985,9 +1978,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
             )}
 
             {activeTab === "financeiro" && (
-              <motion.div key="financeiro" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} transition={{ type: "spring", bounce: 0, duration: 0.4 }} className="p-2.5 sm:p-4 md:p-6 space-y-2.5 sm:space-y-4 md:space-y-5 max-w-[1200px]">
+              <motion.div key="financeiro" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} transition={{ type: "spring", bounce: 0, duration: 0.4 }} className="w-full p-2.5 sm:p-5 md:p-6 lg:px-8 lg:py-6 space-y-2.5 sm:space-y-4 md:space-y-5">
                 {/* STATS for Finance */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 lg:gap-4">
                   <StatCard
                     label="Pendentes"
                     value={String(totalPendentes).padStart(2, "0")}
@@ -2231,16 +2224,13 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                           <table className="w-full text-left">
                             <thead>
                               <tr className="border-b border-[#1a1a1a]">
-                                {["ID", "Clínica", "Empresa Cliente", "Valor", "Urgência", "Status Financeiro", "Ação"].map(
-                                  (th) => (
-                                    <th
-                                      key={th}
-                                      className="px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap"
-                                    >
-                                      {th}
-                                    </th>
-                                  )
-                                )}
+                                <th className="w-[90px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">ID</th>
+                                <th className="w-[28%] min-w-[200px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Clínica</th>
+                                <th className="w-[28%] min-w-[200px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Empresa Cliente</th>
+                                <th className="w-[13%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Valor</th>
+                                <th className="w-[9%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-center">Urgência</th>
+                                <th className="w-[12%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Status Financeiro</th>
+                                <th className="w-[96px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">Ação</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -2250,20 +2240,20 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                   <tr
                                     key={item.id}
                                     onClick={() => openDetalhes(item.id)}
-                                    className={`border-b border-[#1a1a1a]/50 cursor-pointer text-[12px] spring-hover ${
+                                    className={`border-b border-[#1a1a1a]/50 cursor-pointer text-[12px] transition-colors duration-150 ${
                                       isActive ? "bg-[#111]" : "hover:bg-[#0f0f0f]"
                                     }`}
                                   >
-                                    <td className="px-4 py-3 md:px-5 md:py-3 font-mono text-[11px] text-[#555]">{item.id}</td>
-                                    <td className="px-4 py-3 md:px-5 md:py-3 font-medium text-[#ddd]">{item.clinica}</td>
-                                    <td className="px-4 py-3 md:px-5 md:py-3 text-[#666] max-w-[260px]">
+                                    <td className="px-4 py-3 md:px-6 md:py-3.5 font-mono text-[11px] text-[#555] whitespace-nowrap">{item.id}</td>
+                                    <td className="px-4 py-3 md:px-5 md:py-3.5 font-medium text-[#ddd]">{item.clinica}</td>
+                                    <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#777]">
                                       <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} />
                                     </td>
-                                    <td className="px-4 py-3 md:px-5 md:py-3 text-[#888] font-medium">{brl(item.valor)}</td>
-                                    <td className="px-4 py-3 md:px-5 md:py-3">
+                                    <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#999] font-medium whitespace-nowrap tabular-nums">{brl(item.valor)}</td>
+                                    <td className="px-4 py-3 md:px-5 md:py-3.5 text-center">
                                       <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
                                     </td>
-                                    <td className="px-4 py-3 md:px-5 md:py-3">
+                                    <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
                                       <StatusPill
                                         label={item.statusFinanceiro}
                                         variant={
@@ -2275,7 +2265,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                         }
                                       />
                                     </td>
-                                    <td className="px-4 py-3 md:px-5 md:py-3">
+                                    <td className="px-4 py-3 md:px-6 md:py-3.5 text-right whitespace-nowrap">
                                       <button className="text-[11px] text-[#3B82F6] hover:text-[#2563EB] font-medium transition-colors">
                                         {item.statusFinanceiro === "Pendente" ? "Processar" : "Ver"}
                                       </button>
@@ -2294,7 +2284,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
             )}
 
             {activeTab === "relatorios" && (
-              <motion.div key="relatorios" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} transition={{ type: "spring", bounce: 0, duration: 0.4 }} className="p-2.5 sm:p-4 md:p-6 space-y-2.5 sm:space-y-4 md:space-y-5 max-w-[1200px]" id="relatorios-content">
+              <motion.div key="relatorios" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} transition={{ type: "spring", bounce: 0, duration: 0.4 }} className="w-full p-2.5 sm:p-5 md:p-6 lg:px-8 lg:py-6 space-y-2.5 sm:space-y-4 md:space-y-5" id="relatorios-content">
                 <div className="flex items-center justify-between mb-2">
                   <h2 className="text-[15px] sm:text-[18px] font-bold tracking-tight text-[#eee]">Relatórios Gerenciais</h2>
                   <button className="bg-[#111] hover:bg-[#1a1a1a] border border-[#222] text-[#ccc] pl-3 pr-3.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1.5" onClick={exportPDF} data-html2canvas-ignore>
@@ -2973,23 +2963,23 @@ function EmpresasResumo({
 }) {
   const list = empresasList && empresasList.length > 0 ? empresasList : [fallback];
   if (list.length <= 1) {
-    return <span className="truncate">{list[0] || fallback}</span>;
+    return <span className={compact ? "truncate" : "leading-snug"}>{list[0] || fallback}</span>;
+  }
+
+  if (compact) {
+    return (
+      <span className="truncate" title={list.join(" • ")}>
+        {list.join(" • ")}
+      </span>
+    );
   }
 
   return (
-    <span
-      className="inline-flex items-center gap-1.5 max-w-full min-w-0"
-      title={list.join(" • ")}
-    >
-      <span className="truncate">{list.join(", ")}</span>
-      <span
-        className={`shrink-0 font-mono font-semibold rounded border border-[#3B82F6]/25 bg-[#3B82F6]/10 text-[#3B82F6] ${
-          compact ? "text-[8px] px-1 py-0" : "text-[9px] px-1.5 py-0.5"
-        }`}
-      >
-        {list.length} emp.
-      </span>
-    </span>
+    <div className="flex flex-col gap-0.5 leading-snug" title={list.join(" • ")}>
+      {list.map((emp, i) => (
+        <span key={i}>{emp}</span>
+      ))}
+    </div>
   );
 }
 
