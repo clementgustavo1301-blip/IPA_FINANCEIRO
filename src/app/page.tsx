@@ -45,6 +45,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Trash2,
+  Search,
 } from "lucide-react";
 
 /* ──────────────────────────────────────────────────────────────
@@ -247,6 +248,8 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
   const [reportPeriod, setReportPeriod] = useState<"mes" | "dia">("mes");
   const [financeDateFilter, setFinanceDateFilter] = useState<"all"|"hoje"|"amanha"|"semana"|"atrasados">("all");
   const [financeUrgenciaFilter, setFinanceUrgenciaFilter] = useState<"all" | "urgente" | "media" | "nao_urgente">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [empresaFilter, setEmpresaFilter] = useState<string>("all");
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -619,14 +622,81 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
     }
   };
 
-  // Stats
-  const totalSolicitacoes = solicitacoes.length;
-  const totalPendentes = solicitacoes.filter((s) => s.statusFinanceiro === "Pendente" && s.statusIPA !== "Rascunho").length;
-  const totalPagas = solicitacoes.filter((s) => s.statusFinanceiro === "Pago").length;
-  const totalEmPagamento = totalPendentes; // Compatibilidade com aba financeiro
-  const valorTotal = solicitacoes.reduce((sum, s) => sum + s.valor, 0);
-  const valorPago = solicitacoes.filter((s) => s.statusFinanceiro === "Pago").reduce((sum, s) => sum + s.valor, 0);
-  const valorPendente = solicitacoes.filter((s) => s.statusFinanceiro === "Pendente" && s.statusIPA !== "Rascunho").reduce((sum, s) => sum + s.valor, 0);
+  // Opções de empresas para o filtro (Dashboard e Setor IPA)
+  const empresasFiltroOptions = useMemo(() => {
+    const names = new Set<string>();
+    mockEmpresas.forEach((e) => {
+      if (e?.nome) names.add(e.nome);
+    });
+    solicitacoes.forEach((s) => {
+      if (Array.isArray(s.empresasList) && s.empresasList.length > 0) {
+        s.empresasList.forEach((nome) => {
+          if (nome && nome !== "Desconhecida") names.add(nome);
+        });
+      } else if (s.cliente && s.cliente !== "Desconhecida") {
+        names.add(s.cliente);
+      }
+    });
+    return Array.from(names).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [mockEmpresas, solicitacoes]);
+
+  const hasActiveFilter = searchQuery.trim() !== "" || empresaFilter !== "all";
+
+  const clearFilters = useCallback(() => {
+    setSearchQuery("");
+    setEmpresaFilter("all");
+  }, []);
+
+  // Lista filtrada para Dashboard e Setor IPA
+  const filteredSolicitacoes = useMemo(() => {
+    const normalize = (v?: string | null) =>
+      (v || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+
+    const query = normalize(searchQuery);
+
+    return solicitacoes.filter((s) => {
+      if (empresaFilter !== "all") {
+        const matchesEmpresa =
+          (Array.isArray(s.empresasList) && s.empresasList.some((emp) => emp === empresaFilter)) ||
+          s.cliente === empresaFilter;
+        if (!matchesEmpresa) return false;
+      }
+
+      if (query) {
+        const matchesId = normalize(s.id).includes(query);
+        const matchesClinica = normalize(s.clinica).includes(query);
+        const matchesCliente =
+          normalize(s.cliente).includes(query) ||
+          (Array.isArray(s.empresasList) && s.empresasList.some((emp) => normalize(emp).includes(query)));
+        const matchesColab =
+          Array.isArray(s.colaboradoresList) && s.colaboradoresList.some((col) => normalize(col).includes(query));
+        const matchesLocal = normalize(s.cidade).includes(query) || normalize(s.estado).includes(query);
+
+        if (!matchesId && !matchesClinica && !matchesCliente && !matchesColab && !matchesLocal) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [solicitacoes, empresaFilter, searchQuery]);
+
+  // Stats do Dashboard (atualizam conforme busca e filtro de empresa)
+  const totalSolicitacoes = filteredSolicitacoes.length;
+  const totalPendentes = filteredSolicitacoes.filter((s) => s.statusFinanceiro === "Pendente" && s.statusIPA !== "Rascunho").length;
+  const totalPagas = filteredSolicitacoes.filter((s) => s.statusFinanceiro === "Pago").length;
+  const valorTotal = filteredSolicitacoes.reduce((sum, s) => sum + s.valor, 0);
+  const valorPago = filteredSolicitacoes.filter((s) => s.statusFinanceiro === "Pago").reduce((sum, s) => sum + s.valor, 0);
+  const valorPendente = filteredSolicitacoes.filter((s) => s.statusFinanceiro === "Pendente" && s.statusIPA !== "Rascunho").reduce((sum, s) => sum + s.valor, 0);
+
+  // Stats independentes da aba Financeiro
+  const financeTotalPendentes = solicitacoes.filter((s) => s.statusFinanceiro === "Pendente" && s.statusIPA !== "Rascunho").length;
+  const financeTotalPagas = solicitacoes.filter((s) => s.statusFinanceiro === "Pago").length;
+  const financeValorPendente = solicitacoes.filter((s) => s.statusFinanceiro === "Pendente" && s.statusIPA !== "Rascunho").reduce((sum, s) => sum + s.valor, 0);
 
   // Date Helpers for Trends
   const now = new Date();
@@ -654,8 +724,8 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
   };
 
   // Trends
-  const solThisMonth = solicitacoes.filter(s => isThisMonth(s.created_at)).length;
-  const solLastMonth = solicitacoes.filter(s => isLastMonth(s.created_at)).length;
+  const solThisMonth = filteredSolicitacoes.filter(s => isThisMonth(s.created_at)).length;
+  const solLastMonth = filteredSolicitacoes.filter(s => isLastMonth(s.created_at)).length;
   const trendSolicitacoes = getTrend(solThisMonth, solLastMonth);
 
   const trendPendentes = `${brl(valorPendente)} a pagar`;
@@ -1486,48 +1556,68 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                 {/* TABLE / CARDS CONTAINER */}
                 <div className="bg-[#0c0c0c] border border-[#1a1a1a] rounded-xl overflow-hidden">
                   {/* Table Header */}
-                  <div className="flex items-center justify-between px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#1a1a1a]">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-[12px] sm:text-[14px] font-semibold text-[#eee]">Solicitações recentes</h2>
-                      <span className="text-[9px] sm:text-[10px] bg-[#141414] border border-[#222] text-[#888] px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full font-mono">
-                        {solicitacoes.length}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 sm:gap-2">
-                      {/* Mobile View Toggle */}
-                      <div className="sm:hidden flex bg-[#111] border border-[#222] rounded-lg p-0.5">
-                        <button
-                          type="button"
-                          onClick={() => setMobileViewMode("cards")}
-                          className={`px-2 py-0.5 text-[9px] font-semibold rounded transition-colors ${
-                            mobileViewMode === "cards" ? "bg-[#252525] text-white" : "text-[#666] hover:text-[#aaa]"
-                          }`}
-                        >
-                          Cards
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setMobileViewMode("table")}
-                          className={`px-2 py-0.5 text-[9px] font-semibold rounded transition-colors ${
-                            mobileViewMode === "table" ? "bg-[#252525] text-white" : "text-[#666] hover:text-[#aaa]"
-                          }`}
-                        >
-                          Tabela
-                        </button>
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#1a1a1a]">
+                    <div className="flex items-center justify-between lg:justify-start gap-2 shrink-0">
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-[12px] sm:text-[14px] font-semibold text-[#eee]">Solicitações recentes</h2>
+                        <span className="text-[9px] sm:text-[10px] bg-[#141414] border border-[#222] text-[#888] px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full font-mono">
+                          {hasActiveFilter ? `${filteredSolicitacoes.length}/${solicitacoes.length}` : solicitacoes.length}
+                        </span>
                       </div>
 
-                      <button className="hidden sm:inline-flex text-[11px] text-[#555] hover:text-[#999] transition-colors font-medium">
-                        Ver todas <ArrowRight size={12} className="inline ml-0.5" />
-                      </button>
+                      <div className="flex items-center gap-1.5 sm:hidden">
+                        {/* Mobile View Toggle */}
+                        <div className="flex bg-[#111] border border-[#222] rounded-lg p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setMobileViewMode("cards")}
+                            className={`px-2 py-0.5 text-[9px] font-semibold rounded transition-colors ${
+                              mobileViewMode === "cards" ? "bg-[#252525] text-white" : "text-[#666] hover:text-[#aaa]"
+                            }`}
+                          >
+                            Cards
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setMobileViewMode("table")}
+                            className={`px-2 py-0.5 text-[9px] font-semibold rounded transition-colors ${
+                              mobileViewMode === "table" ? "bg-[#252525] text-white" : "text-[#666] hover:text-[#aaa]"
+                            }`}
+                          >
+                            Tabela
+                          </button>
+                        </div>
+
+                        {(userRole === "ipa" || userRole === "empresa") && (
+                          <button
+                            onClick={openNovaSolicitacao}
+                            className="bg-[#3B82F6] hover:bg-[#2563EB] text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-colors flex items-center gap-1 shrink-0"
+                          >
+                            <span>+ Nova</span>
+                            <ArrowRight size={12} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+                      <BarraPesquisaFiltro
+                        searchQuery={searchQuery}
+                        setSearchQuery={setSearchQuery}
+                        empresaFilter={empresaFilter}
+                        setEmpresaFilter={setEmpresaFilter}
+                        empresasOptions={empresasFiltroOptions}
+                        showEmpresaSelect={userRole !== "empresa"}
+                        hasActiveFilter={hasActiveFilter}
+                        onClear={clearFilters}
+                      />
 
                       {(userRole === "ipa" || userRole === "empresa") && (
                         <button
                           onClick={openNovaSolicitacao}
-                          className="bg-[#3B82F6] hover:bg-[#2563EB] text-white px-2.5 py-1 sm:pl-3 sm:pr-3.5 sm:py-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold transition-colors flex items-center gap-1 sm:gap-1.5"
+                          className="hidden sm:inline-flex bg-[#3B82F6] hover:bg-[#2563EB] text-white pl-3 pr-3.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors items-center gap-1.5 shrink-0"
                         >
-                          <span className="hidden sm:inline">Nova Solicitação</span>
-                          <span className="sm:hidden">+ Nova</span>
+                          <span>Nova Solicitação</span>
                           <ArrowRight size={12} />
                         </button>
                       )}
@@ -1535,16 +1625,29 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                   </div>
 
                   {/* Empty state */}
-                  {solicitacoes.length === 0 ? (
-                    <div className="py-8 text-center text-[#555] text-[11px]">
-                      Nenhuma solicitação encontrada.
+                  {filteredSolicitacoes.length === 0 ? (
+                    <div className="py-10 text-center space-y-2">
+                      <p className="text-[#555] text-[11px]">
+                        {hasActiveFilter
+                          ? "Nenhuma solicitação encontrada para a busca ou empresa selecionada."
+                          : "Nenhuma solicitação encontrada."}
+                      </p>
+                      {hasActiveFilter && (
+                        <button
+                          type="button"
+                          onClick={clearFilters}
+                          className="text-[11px] text-[#3B82F6] hover:underline font-medium cursor-pointer"
+                        >
+                          Limpar filtros
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <>
                       {/* MOBILE: CARDS VIEW */}
                       {mobileViewMode === "cards" && (
                         <div className="sm:hidden divide-y divide-[#1a1a1a]/60">
-                          {solicitacoes.map((item) => {
+                          {filteredSolicitacoes.map((item) => {
                             const isActive = item.id === selectedId && rightPanel === "detalhes";
                             return (
                               <div
@@ -1615,7 +1718,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                               </tr>
                             </thead>
                             <tbody>
-                              {solicitacoes.map((item) => {
+                              {filteredSolicitacoes.map((item) => {
                                 const isActive = item.id === selectedId && rightPanel === "detalhes";
                                 return (
                                   <tr
@@ -1671,7 +1774,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                             </tr>
                           </thead>
                           <tbody>
-                            {solicitacoes.map((item) => {
+                            {filteredSolicitacoes.map((item) => {
                               const isActive = item.id === selectedId && rightPanel === "detalhes";
                               return (
                                 <tr
@@ -1725,59 +1828,94 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                 {/* TABLE / CARDS CONTAINER */}
                 <div className="bg-[#0c0c0c] border border-[#1a1a1a] rounded-xl overflow-hidden">
                   {/* Table Header */}
-                  <div className="flex items-center justify-between px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#1a1a1a]">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-[12px] sm:text-[14px] font-semibold text-[#eee]">Minhas Solicitações</h2>
-                      <span className="text-[9px] sm:text-[10px] bg-[#141414] border border-[#222] text-[#888] px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full font-mono">
-                        {solicitacoes.length}
-                      </span>
-                    </div>
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#1a1a1a]">
+                    <div className="flex items-center justify-between lg:justify-start gap-2 shrink-0">
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-[12px] sm:text-[14px] font-semibold text-[#eee]">Minhas Solicitações</h2>
+                        <span className="text-[9px] sm:text-[10px] bg-[#141414] border border-[#222] text-[#888] px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full font-mono">
+                          {hasActiveFilter ? `${filteredSolicitacoes.length}/${solicitacoes.length}` : solicitacoes.length}
+                        </span>
+                      </div>
 
-                    <div className="flex items-center gap-1.5 sm:gap-2">
-                      {/* Mobile View Toggle */}
-                      <div className="sm:hidden flex bg-[#111] border border-[#222] rounded-lg p-0.5">
+                      <div className="flex items-center gap-1.5 sm:hidden">
+                        {/* Mobile View Toggle */}
+                        <div className="flex bg-[#111] border border-[#222] rounded-lg p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setMobileViewMode("cards")}
+                            className={`px-2 py-0.5 text-[9px] font-semibold rounded transition-colors ${
+                              mobileViewMode === "cards" ? "bg-[#252525] text-white" : "text-[#666] hover:text-[#aaa]"
+                            }`}
+                          >
+                            Cards
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setMobileViewMode("table")}
+                            className={`px-2 py-0.5 text-[9px] font-semibold rounded transition-colors ${
+                              mobileViewMode === "table" ? "bg-[#252525] text-white" : "text-[#666] hover:text-[#aaa]"
+                            }`}
+                          >
+                            Tabela
+                          </button>
+                        </div>
+
                         <button
-                          type="button"
-                          onClick={() => setMobileViewMode("cards")}
-                          className={`px-2 py-0.5 text-[9px] font-semibold rounded transition-colors ${
-                            mobileViewMode === "cards" ? "bg-[#252525] text-white" : "text-[#666] hover:text-[#aaa]"
-                          }`}
+                          onClick={openNovaSolicitacao}
+                          className="bg-[#3B82F6] hover:bg-[#2563EB] text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-colors flex items-center gap-1 shrink-0"
                         >
-                          Cards
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setMobileViewMode("table")}
-                          className={`px-2 py-0.5 text-[9px] font-semibold rounded transition-colors ${
-                            mobileViewMode === "table" ? "bg-[#252525] text-white" : "text-[#666] hover:text-[#aaa]"
-                          }`}
-                        >
-                          Tabela
+                          <span>+ Nova</span>
+                          <ArrowRight size={12} />
                         </button>
                       </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+                      <BarraPesquisaFiltro
+                        searchQuery={searchQuery}
+                        setSearchQuery={setSearchQuery}
+                        empresaFilter={empresaFilter}
+                        setEmpresaFilter={setEmpresaFilter}
+                        empresasOptions={empresasFiltroOptions}
+                        showEmpresaSelect={userRole !== "empresa"}
+                        hasActiveFilter={hasActiveFilter}
+                        onClear={clearFilters}
+                      />
 
                       <button
                         onClick={openNovaSolicitacao}
-                        className="bg-[#3B82F6] hover:bg-[#2563EB] text-white px-2.5 py-1 sm:pl-3 sm:pr-3.5 sm:py-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold transition-colors flex items-center gap-1 sm:gap-1.5"
+                        className="hidden sm:inline-flex bg-[#3B82F6] hover:bg-[#2563EB] text-white pl-3 pr-3.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors items-center gap-1.5 shrink-0"
                       >
-                        <span className="hidden sm:inline">Nova Solicitação</span>
-                        <span className="sm:hidden">+ Nova</span>
+                        <span>Nova Solicitação</span>
                         <ArrowRight size={12} />
                       </button>
                     </div>
                   </div>
 
                   {/* Empty state */}
-                  {solicitacoes.length === 0 ? (
-                    <div className="py-8 text-center text-[#555] text-[11px]">
-                      Nenhuma solicitação encontrada.
+                  {filteredSolicitacoes.length === 0 ? (
+                    <div className="py-10 text-center space-y-2">
+                      <p className="text-[#555] text-[11px]">
+                        {hasActiveFilter
+                          ? "Nenhuma solicitação encontrada para a busca ou empresa selecionada."
+                          : "Nenhuma solicitação encontrada."}
+                      </p>
+                      {hasActiveFilter && (
+                        <button
+                          type="button"
+                          onClick={clearFilters}
+                          className="text-[11px] text-[#3B82F6] hover:underline font-medium cursor-pointer"
+                        >
+                          Limpar filtros
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <>
                       {/* MOBILE: CARDS VIEW */}
                       {mobileViewMode === "cards" && (
                         <div className="sm:hidden divide-y divide-[#1a1a1a]/60">
-                          {solicitacoes.map((item) => {
+                          {filteredSolicitacoes.map((item) => {
                             const isActive = item.id === selectedId && rightPanel === "detalhes";
                             return (
                               <div
@@ -1851,7 +1989,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                               </tr>
                             </thead>
                             <tbody>
-                              {solicitacoes.map((item) => {
+                              {filteredSolicitacoes.map((item) => {
                                 const isActive = item.id === selectedId && rightPanel === "detalhes";
                                 return (
                                   <tr
@@ -1920,7 +2058,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                             </tr>
                           </thead>
                           <tbody>
-                            {solicitacoes.map((item) => {
+                            {filteredSolicitacoes.map((item) => {
                               const isActive = item.id === selectedId && rightPanel === "detalhes";
                               const canDelete = userRole === "ipa" && item.statusFinanceiro !== "Pago";
                               return (
@@ -1983,21 +2121,21 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 lg:gap-4">
                   <StatCard
                     label="Pendentes"
-                    value={String(totalPendentes).padStart(2, "0")}
-                    trend={totalPendentes > 0 ? "Requer atenção" : "Em dia"}
-                    trendColor={totalPendentes > 0 ? "text-[#fbbf24]" : "text-[#2dd4bf]"}
+                    value={String(financeTotalPendentes).padStart(2, "0")}
+                    trend={financeTotalPendentes > 0 ? "Requer atenção" : "Em dia"}
+                    trendColor={financeTotalPendentes > 0 ? "text-[#fbbf24]" : "text-[#2dd4bf]"}
                     icon={<Clock size={13} strokeWidth={1.5} />}
                   />
                   <StatCard
                     label="Pagas"
-                    value={String(totalPagas).padStart(2, "0")}
+                    value={String(financeTotalPagas).padStart(2, "0")}
                     trend="Tudo certo"
                     trendColor="text-[#2dd4bf]"
                     icon={<CheckCircle2 size={13} strokeWidth={1.5} />}
                   />
                   <StatCard
                     label="Valor a pagar"
-                    value={brl(valorPendente)}
+                    value={brl(financeValorPendente)}
                     trend="Total pendente"
                     trendColor="text-[#888]"
                     icon={<DollarSign size={13} strokeWidth={1.5} />}
@@ -2947,6 +3085,102 @@ function InputField({
         placeholder={placeholder}
         className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
       />
+    </div>
+  );
+}
+
+/* ── Barra de Pesquisa e Filtro por Empresa (Dashboard / Setor IPA) ── */
+function BarraPesquisaFiltro({
+  searchQuery,
+  setSearchQuery,
+  empresaFilter,
+  setEmpresaFilter,
+  empresasOptions,
+  showEmpresaSelect = true,
+  hasActiveFilter,
+  onClear,
+}: {
+  searchQuery: string;
+  setSearchQuery: (v: string) => void;
+  empresaFilter: string;
+  setEmpresaFilter: (v: string) => void;
+  empresasOptions: string[];
+  showEmpresaSelect?: boolean;
+  hasActiveFilter: boolean;
+  onClear: () => void;
+}) {
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+      {/* Campo de busca geral */}
+      <div className="relative w-full sm:w-[240px] md:w-[280px] xl:w-[320px]">
+        <Search
+          size={13}
+          strokeWidth={1.8}
+          className="absolute left-3 top-1/2 -translate-y-1/2 text-[#555] pointer-events-none"
+        />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Pesquisar empresa, clínica, colaborador ou #ID..."
+          className="w-full bg-[#080808] border border-[#222] focus:border-[#3B82F6] rounded-lg pl-8 pr-7 py-1.5 text-[11px] text-[#ddd] placeholder:text-[#555] outline-none transition-colors"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => setSearchQuery("")}
+            title="Limpar pesquisa"
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-[#555] hover:text-[#ccc] transition-colors cursor-pointer"
+          >
+            <X size={12} />
+          </button>
+        )}
+      </div>
+
+      {/* Seletor de filtro por Empresa */}
+      {showEmpresaSelect && (
+        <div className="relative w-full sm:w-[200px] xl:w-[230px]">
+          <Building2
+            size={13}
+            strokeWidth={1.8}
+            className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors ${
+              empresaFilter !== "all" ? "text-[#3B82F6]" : "text-[#555]"
+            }`}
+          />
+          <select
+            value={empresaFilter}
+            onChange={(e) => setEmpresaFilter(e.target.value)}
+            className={`w-full appearance-none bg-[#080808] border rounded-lg pl-8 pr-7 py-1.5 text-[11px] outline-none cursor-pointer transition-colors truncate ${
+              empresaFilter !== "all"
+                ? "border-[#3B82F6]/60 text-[#eee]"
+                : "border-[#222] hover:border-[#333] text-[#ccc]"
+            }`}
+          >
+            <option value="all">Todas as Empresas</option>
+            {empresasOptions.map((nome) => (
+              <option key={nome} value={nome}>
+                {nome}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            size={12}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#555] pointer-events-none"
+          />
+        </div>
+      )}
+
+      {/* Botão rápido para limpar filtros ativos */}
+      {hasActiveFilter && (
+        <button
+          type="button"
+          onClick={onClear}
+          className="px-2.5 py-1.5 rounded-lg bg-[#141414] hover:bg-[#1a1a1a] border border-[#222] text-[10px] sm:text-[11px] text-[#aaa] hover:text-white font-medium transition-colors flex items-center justify-center gap-1 shrink-0 cursor-pointer"
+        >
+          <X size={11} />
+          <span>Limpar</span>
+        </button>
+      )}
     </div>
   );
 }
