@@ -417,7 +417,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
           statusIPA: s.status_ipa,
           statusFinanceiro: s.status_financeiro,
           urgencia: calcularUrgenciaPorData(s.data_atendimento),
-          data: new Date(s.created_at).toLocaleDateString("pt-BR") + " — " + new Date(s.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+          data: new Date(s.created_at).toLocaleDateString("pt-BR") + " às " + new Date(s.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
           data_atendimento: s.data_atendimento ? new Date(s.data_atendimento).toLocaleDateString("pt-BR", {timeZone: 'UTC'}) : undefined,
           cidade: s.cidade,
           estado: s.estado,
@@ -675,8 +675,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
         const matchesColab =
           Array.isArray(s.colaboradoresList) && s.colaboradoresList.some((col) => normalize(col).includes(query));
         const matchesLocal = normalize(s.cidade).includes(query) || normalize(s.estado).includes(query);
+        const matchesData = normalize(s.data).includes(query) || normalize(s.data_atendimento).includes(query);
 
-        if (!matchesId && !matchesClinica && !matchesCliente && !matchesColab && !matchesLocal) {
+        if (!matchesId && !matchesClinica && !matchesCliente && !matchesColab && !matchesLocal && !matchesData) {
           return false;
         }
       }
@@ -1734,6 +1735,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                       <div className="text-[9px] text-[#666] mt-0.5 flex items-center min-w-0">
                                         <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
                                       </div>
+                                      <div className="mt-0.5">
+                                        <DataSolicitacaoCell createdAt={item.created_at} fallbackData={item.data} compact />
+                                      </div>
                                     </td>
                                     <td className="px-2 py-2 text-[#888] font-medium text-right text-[10px] truncate">{brl(item.valor)}</td>
                                     <td className="px-2 py-2 text-right">
@@ -1764,12 +1768,13 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                         <table className="w-full text-left">
                           <thead>
                             <tr className="border-b border-[#1a1a1a]">
-                              <th className="w-[90px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">ID</th>
-                              <th className="w-[28%] min-w-[200px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Clínica</th>
-                              <th className="w-[27%] min-w-[200px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Empresa Cliente</th>
-                              <th className="w-[13%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Valor</th>
-                              <th className="w-[9%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-center">Urgência</th>
-                              <th className="w-[12%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Status IPA</th>
+                              <th className="w-[84px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">ID</th>
+                              <th className="w-[155px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Data Solicitação</th>
+                              <th className="w-[24%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Clínica</th>
+                              <th className="w-[24%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Empresa Cliente</th>
+                              <th className="w-[11%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Valor</th>
+                              <th className="w-[8%] px-4 py-3 md:px-4 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-center">Urgência</th>
+                              <th className="w-[11%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Status IPA</th>
                               <th className="w-[11%] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">Status Financeiro</th>
                             </tr>
                           </thead>
@@ -1785,6 +1790,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                   }`}
                                 >
                                   <td className="px-4 py-3 md:px-6 md:py-3.5 font-mono text-[11px] text-[#555] whitespace-nowrap">{item.id}</td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
+                                    <DataSolicitacaoCell createdAt={item.created_at} fallbackData={item.data} />
+                                  </td>
                                   <td className="px-4 py-3 md:px-5 md:py-3.5 font-medium text-[#ddd]">{item.clinica}</td>
                                   <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#777]">
                                     <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} />
@@ -2000,77 +2008,84 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                     }`}
                                   >
                                     <td className="px-2 py-2 font-mono text-[10px] text-[#555] truncate">{item.id}</td>
-                                    <td className="px-2 py-2 min-w-0">
-                                      <div className="font-medium text-[#ddd] text-[11px] truncate leading-tight">{item.clinica}</div>
-                                      <div className="text-[9px] text-[#666] mt-0.5 flex items-center min-w-0">
-                                        <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
-                                      </div>
-                                    </td>
-                                    <td className="px-2 py-2 text-[#888] font-medium text-right text-[10px] truncate">{brl(item.valor)}</td>
-                                    <td className="px-2 py-2 text-right">
-                                      <div className="flex flex-col gap-0.5 items-end">
-                                        <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
-                                        <div className="flex items-center gap-1">
-                                          <StatusPill
-                                            label={item.statusIPA}
-                                            variant={item.statusIPA === "Rascunho" ? "muted" : "default"}
-                                          />
-                                          {userRole === "ipa" && item.statusFinanceiro !== "Pago" && (
-                                            <button
-                                              type="button"
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                setSolicitacaoParaExcluir(item);
-                                              }}
-                                              className="p-1 rounded text-[#555] hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
-                                              title="Excluir solicitação"
-                                            >
-                                              <Trash2 size={11} />
-                                            </button>
-                                          )}
+                                      <td className="px-2 py-2 min-w-0">
+                                        <div className="font-medium text-[#ddd] text-[11px] truncate leading-tight">{item.clinica}</div>
+                                        <div className="text-[9px] text-[#666] mt-0.5 flex items-center min-w-0">
+                                          <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
                                         </div>
-                                      </div>
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
+                                        <div className="mt-0.5">
+                                          <DataSolicitacaoCell createdAt={item.created_at} fallbackData={item.data} compact />
+                                        </div>
+                                      </td>
+                                      <td className="px-2 py-2 text-[#888] font-medium text-right text-[10px] truncate">{brl(item.valor)}</td>
+                                      <td className="px-2 py-2 text-right">
+                                        <div className="flex flex-col gap-0.5 items-end">
+                                          <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
+                                          <div className="flex items-center gap-1">
+                                            <StatusPill
+                                              label={item.statusIPA}
+                                              variant={item.statusIPA === "Rascunho" ? "muted" : "default"}
+                                            />
+                                            {userRole === "ipa" && item.statusFinanceiro !== "Pago" && (
+                                              <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  setSolicitacaoParaExcluir(item);
+                                                }}
+                                                className="p-1 rounded text-[#555] hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                                                title="Excluir solicitação"
+                                              >
+                                                <Trash2 size={11} />
+                                              </button>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
 
-                      {/* DESKTOP TABLE (sm and above) */}
-                      <div className="hidden sm:block overflow-x-auto no-scrollbar">
-                        <table className="w-full text-left">
-                          <thead>
-                            <tr className="border-b border-[#1a1a1a]">
-                              <th className="w-[90px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">ID</th>
-                              <th className="w-[30%] min-w-[200px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Clínica</th>
-                              <th className="w-[30%] min-w-[200px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Empresa Cliente</th>
-                              <th className="w-[13%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Valor</th>
-                              <th className="w-[10%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-center">Urgência</th>
-                              <th className={`px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap ${userRole !== "ipa" ? "text-right md:px-6" : ""}`}>Status IPA</th>
-                              {userRole === "ipa" && (
-                                <th className="w-[88px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">
-                                  Ações
-                                </th>
-                              )}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {filteredSolicitacoes.map((item) => {
-                              const isActive = item.id === selectedId && rightPanel === "detalhes";
-                              const canDelete = userRole === "ipa" && item.statusFinanceiro !== "Pago";
-                              return (
-                                <tr
-                                  key={item.id}
-                                  onClick={() => openDetalhes(item.id)}
-                                  className={`border-b border-[#1a1a1a]/50 cursor-pointer text-[12px] transition-colors duration-150 ${
-                                    isActive ? "bg-[#111]" : "hover:bg-[#0f0f0f]"
-                                  }`}
-                                >
-                                  <td className="px-4 py-3 md:px-6 md:py-3.5 font-mono text-[11px] text-[#555] whitespace-nowrap">{item.id}</td>
-                                  <td className="px-4 py-3 md:px-5 md:py-3.5 font-medium text-[#ddd]">{item.clinica}</td>
+                        {/* DESKTOP TABLE (sm and above) */}
+                        <div className="hidden sm:block overflow-x-auto no-scrollbar">
+                          <table className="w-full text-left">
+                            <thead>
+                              <tr className="border-b border-[#1a1a1a]">
+                                <th className="w-[84px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">ID</th>
+                                <th className="w-[155px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Data Solicitação</th>
+                                <th className="w-[26%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Clínica</th>
+                                <th className="w-[26%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Empresa Cliente</th>
+                                <th className="w-[12%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Valor</th>
+                                <th className="w-[9%] px-4 py-3 md:px-4 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-center">Urgência</th>
+                                <th className={`px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap ${userRole !== "ipa" ? "text-right md:px-6" : ""}`}>Status IPA</th>
+                                {userRole === "ipa" && (
+                                  <th className="w-[84px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">
+                                    Ações
+                                  </th>
+                                )}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filteredSolicitacoes.map((item) => {
+                                const isActive = item.id === selectedId && rightPanel === "detalhes";
+                                const canDelete = userRole === "ipa" && item.statusFinanceiro !== "Pago";
+                                return (
+                                  <tr
+                                    key={item.id}
+                                    onClick={() => openDetalhes(item.id)}
+                                    className={`border-b border-[#1a1a1a]/50 cursor-pointer text-[12px] transition-colors duration-150 ${
+                                      isActive ? "bg-[#111]" : "hover:bg-[#0f0f0f]"
+                                    }`}
+                                  >
+                                    <td className="px-4 py-3 md:px-6 md:py-3.5 font-mono text-[11px] text-[#555] whitespace-nowrap">{item.id}</td>
+                                    <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
+                                      <DataSolicitacaoCell createdAt={item.created_at} fallbackData={item.data} />
+                                    </td>
+                                    <td className="px-4 py-3 md:px-5 md:py-3.5 font-medium text-[#ddd]">{item.clinica}</td>
                                   <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#777]">
                                     <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} />
                                   </td>
@@ -2339,6 +2354,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                         <div className="text-[9px] text-[#666] mt-0.5 flex items-center min-w-0">
                                           <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
                                         </div>
+                                        <div className="mt-0.5">
+                                          <DataSolicitacaoCell createdAt={item.created_at} fallbackData={item.data} compact />
+                                        </div>
                                       </td>
                                       <td className="px-2 py-2 text-[#888] font-medium text-right text-[10px] truncate">{brl(item.valor)}</td>
                                       <td className="px-2 py-2 text-right">
@@ -2362,13 +2380,14 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                           <table className="w-full text-left">
                             <thead>
                               <tr className="border-b border-[#1a1a1a]">
-                                <th className="w-[90px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">ID</th>
-                                <th className="w-[28%] min-w-[200px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Clínica</th>
-                                <th className="w-[28%] min-w-[200px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Empresa Cliente</th>
-                                <th className="w-[13%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Valor</th>
-                                <th className="w-[9%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-center">Urgência</th>
-                                <th className="w-[12%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Status Financeiro</th>
-                                <th className="w-[96px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">Ação</th>
+                                <th className="w-[84px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">ID</th>
+                                <th className="w-[155px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Data Solicitação</th>
+                                <th className="w-[25%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Clínica</th>
+                                <th className="w-[25%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Empresa Cliente</th>
+                                <th className="w-[11%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Valor</th>
+                                <th className="w-[8%] px-4 py-3 md:px-4 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-center">Urgência</th>
+                                <th className="w-[11%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Status Financeiro</th>
+                                <th className="w-[90px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">Ação</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -2383,6 +2402,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                                     }`}
                                   >
                                     <td className="px-4 py-3 md:px-6 md:py-3.5 font-mono text-[11px] text-[#555] whitespace-nowrap">{item.id}</td>
+                                    <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
+                                      <DataSolicitacaoCell createdAt={item.created_at} fallbackData={item.data} />
+                                    </td>
                                     <td className="px-4 py-3 md:px-5 md:py-3.5 font-medium text-[#ddd]">{item.clinica}</td>
                                     <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#777]">
                                       <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} />
@@ -3181,6 +3203,52 @@ function BarraPesquisaFiltro({
           <span>Limpar</span>
         </button>
       )}
+    </div>
+  );
+}
+
+/* ── Célula de Data e Hora da Solicitação (Tabelas) ── */
+function DataSolicitacaoCell({
+  createdAt,
+  fallbackData,
+  compact = false,
+}: {
+  createdAt?: string;
+  fallbackData: string;
+  compact?: boolean;
+}) {
+  let datePart = fallbackData;
+  let timePart = "";
+
+  if (createdAt) {
+    const dt = new Date(createdAt);
+    if (!isNaN(dt.getTime())) {
+      datePart = dt.toLocaleDateString("pt-BR");
+      timePart = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    }
+  } else if (fallbackData.includes(" às ")) {
+    const [d, t] = fallbackData.split(" às ").map((x) => x.trim());
+    datePart = d;
+    timePart = t || "";
+  } else if (fallbackData.includes("—")) {
+    const [d, t] = fallbackData.split("—").map((x) => x.trim());
+    datePart = d;
+    timePart = t || "";
+  }
+
+  if (compact) {
+    return (
+      <span className="text-[9px] text-[#666] tabular-nums whitespace-nowrap">
+        {datePart}
+        {timePart ? ` às ${timePart}` : ""}
+      </span>
+    );
+  }
+
+  return (
+    <div className="whitespace-nowrap tabular-nums text-[11px]">
+      <span className="text-[#aaa] font-medium">{datePart}</span>
+      {timePart && <span className="text-[#666] ml-1">às {timePart}</span>}
     </div>
   );
 }
