@@ -31,6 +31,7 @@ import {
   CreditCard,
   ArrowRight,
   PanelLeft,
+  ChevronLeft,
   ChevronRight,
   Lock,
   Menu,
@@ -221,6 +222,7 @@ type NavTab = "dashboard" | "ipa" | "financeiro" | "relatorios" | "configuracoes
    ────────────────────────────────────────────────────────────── */
 
 const initialData: Solicitacao[] = [];
+const ITEMS_PER_PAGE = 15;
 
 /* ──────────────────────────────────────────────────────────────
    CURRENCY FORMATTER
@@ -250,6 +252,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
   const [financeUrgenciaFilter, setFinanceUrgenciaFilter] = useState<"all" | "urgente" | "media" | "nao_urgente">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [empresaFilter, setEmpresaFilter] = useState<string>("all");
+  const [dashboardPage, setDashboardPage] = useState(1);
+  const [ipaPage, setIpaPage] = useState(1);
+  const [financePage, setFinancePage] = useState(1);
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -645,6 +650,20 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
   const clearFilters = useCallback(() => {
     setSearchQuery("");
     setEmpresaFilter("all");
+    setDashboardPage(1);
+    setIpaPage(1);
+  }, []);
+
+  const handleSearchChange = useCallback((v: string) => {
+    setSearchQuery(v);
+    setDashboardPage(1);
+    setIpaPage(1);
+  }, []);
+
+  const handleEmpresaFilterChange = useCallback((v: string) => {
+    setEmpresaFilter(v);
+    setDashboardPage(1);
+    setIpaPage(1);
   }, []);
 
   // Lista filtrada para Dashboard e Setor IPA
@@ -685,6 +704,81 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
       return true;
     });
   }, [solicitacoes, empresaFilter, searchQuery]);
+
+  // Lista filtrada e ordenada para a aba Financeiro
+  const filteredFinance = useMemo(() => {
+    return solicitacoes
+      .filter((s) => {
+        if (s.statusIPA === "Rascunho") return false;
+        if (financeUrgenciaFilter !== "all") {
+          if ((s.urgencia || "nao_urgente") !== financeUrgenciaFilter) return false;
+        }
+        if (financeDateFilter !== "all") {
+          if (!s.data_atendimento) return false;
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          let targetDateStr = s.data_atendimento;
+          if (targetDateStr.includes("/")) {
+            const parts = targetDateStr.split("/");
+            if (parts.length === 3) targetDateStr = `${parts[2]}-${parts[1]}-${parts[0]}`;
+          }
+          const itemDate = new Date(targetDateStr + "T00:00:00");
+          const diffTime = itemDate.getTime() - today.getTime();
+          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+          if (financeDateFilter === "hoje") return diffDays === 0;
+          if (financeDateFilter === "amanha") return diffDays === 1;
+          if (financeDateFilter === "semana") return diffDays >= 0 && diffDays <= 7;
+          if (financeDateFilter === "atrasados") return diffDays < 0 && s.statusFinanceiro === "Pendente";
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.statusFinanceiro === "Pendente" && b.statusFinanceiro === "Pago") return -1;
+        if (a.statusFinanceiro === "Pago" && b.statusFinanceiro === "Pendente") return 1;
+
+        if (a.statusFinanceiro === "Pendente" && b.statusFinanceiro === "Pendente") {
+          const peso: Record<string, number> = { urgente: 1, media: 2, nao_urgente: 3 };
+          const pesoA = peso[a.urgencia || "nao_urgente"] || 3;
+          const pesoB = peso[b.urgencia || "nao_urgente"] || 3;
+          if (pesoA !== pesoB) return pesoA - pesoB;
+        }
+
+        return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+      });
+  }, [solicitacoes, financeUrgenciaFilter, financeDateFilter]);
+
+  // Paginação (até 15 itens por página)
+  const totalSolicitacoesPages = Math.max(1, Math.ceil(filteredSolicitacoes.length / ITEMS_PER_PAGE));
+  const safeDashboardPage = Math.min(dashboardPage, totalSolicitacoesPages);
+  const paginatedDashboardSolicitacoes = useMemo(
+    () =>
+      filteredSolicitacoes.slice(
+        (safeDashboardPage - 1) * ITEMS_PER_PAGE,
+        safeDashboardPage * ITEMS_PER_PAGE
+      ),
+    [filteredSolicitacoes, safeDashboardPage]
+  );
+
+  const safeIpaPage = Math.min(ipaPage, totalSolicitacoesPages);
+  const paginatedIpaSolicitacoes = useMemo(
+    () =>
+      filteredSolicitacoes.slice(
+        (safeIpaPage - 1) * ITEMS_PER_PAGE,
+        safeIpaPage * ITEMS_PER_PAGE
+      ),
+    [filteredSolicitacoes, safeIpaPage]
+  );
+
+  const totalFinancePages = Math.max(1, Math.ceil(filteredFinance.length / ITEMS_PER_PAGE));
+  const safeFinancePage = Math.min(financePage, totalFinancePages);
+  const paginatedFinanceSolicitacoes = useMemo(
+    () =>
+      filteredFinance.slice(
+        (safeFinancePage - 1) * ITEMS_PER_PAGE,
+        safeFinancePage * ITEMS_PER_PAGE
+      ),
+    [filteredFinance, safeFinancePage]
+  );
 
   // Stats do Dashboard (atualizam conforme busca e filtro de empresa)
   const totalSolicitacoes = filteredSolicitacoes.length;
@@ -1604,9 +1698,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
                       <BarraPesquisaFiltro
                         searchQuery={searchQuery}
-                        setSearchQuery={setSearchQuery}
+                        setSearchQuery={handleSearchChange}
                         empresaFilter={empresaFilter}
-                        setEmpresaFilter={setEmpresaFilter}
+                        setEmpresaFilter={handleEmpresaFilterChange}
                         empresasOptions={empresasFiltroOptions}
                         showEmpresaSelect={userRole !== "empresa"}
                         hasActiveFilter={hasActiveFilter}
@@ -1648,7 +1742,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                       {/* MOBILE: CARDS VIEW */}
                       {mobileViewMode === "cards" && (
                         <div className="sm:hidden divide-y divide-[#1a1a1a]/60">
-                          {filteredSolicitacoes.map((item) => {
+                          {paginatedDashboardSolicitacoes.map((item) => {
                             const isActive = item.id === selectedId && rightPanel === "detalhes";
                             return (
                               <div
@@ -1719,7 +1813,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                               </tr>
                             </thead>
                             <tbody>
-                              {filteredSolicitacoes.map((item) => {
+                              {paginatedDashboardSolicitacoes.map((item) => {
                                 const isActive = item.id === selectedId && rightPanel === "detalhes";
                                 return (
                                   <tr
@@ -1779,7 +1873,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                             </tr>
                           </thead>
                           <tbody>
-                            {filteredSolicitacoes.map((item) => {
+                            {paginatedDashboardSolicitacoes.map((item) => {
                               const isActive = item.id === selectedId && rightPanel === "detalhes";
                               return (
                                 <tr
@@ -1825,6 +1919,14 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                           </tbody>
                         </table>
                       </div>
+
+                      <PaginacaoTabela
+                        currentPage={safeDashboardPage}
+                        totalPages={totalSolicitacoesPages}
+                        totalItems={filteredSolicitacoes.length}
+                        itemsPerPage={ITEMS_PER_PAGE}
+                        onPageChange={setDashboardPage}
+                      />
                     </>
                   )}
                 </div>
@@ -1881,9 +1983,9 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
                       <BarraPesquisaFiltro
                         searchQuery={searchQuery}
-                        setSearchQuery={setSearchQuery}
+                        setSearchQuery={handleSearchChange}
                         empresaFilter={empresaFilter}
-                        setEmpresaFilter={setEmpresaFilter}
+                        setEmpresaFilter={handleEmpresaFilterChange}
                         empresasOptions={empresasFiltroOptions}
                         showEmpresaSelect={userRole !== "empresa"}
                         hasActiveFilter={hasActiveFilter}
@@ -1923,7 +2025,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                       {/* MOBILE: CARDS VIEW */}
                       {mobileViewMode === "cards" && (
                         <div className="sm:hidden divide-y divide-[#1a1a1a]/60">
-                          {filteredSolicitacoes.map((item) => {
+                          {paginatedIpaSolicitacoes.map((item) => {
                             const isActive = item.id === selectedId && rightPanel === "detalhes";
                             return (
                               <div
@@ -1997,7 +2099,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                               </tr>
                             </thead>
                             <tbody>
-                              {filteredSolicitacoes.map((item) => {
+                              {paginatedIpaSolicitacoes.map((item) => {
                                 const isActive = item.id === selectedId && rightPanel === "detalhes";
                                 return (
                                   <tr
@@ -2070,7 +2172,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                               </tr>
                             </thead>
                             <tbody>
-                              {filteredSolicitacoes.map((item) => {
+                              {paginatedIpaSolicitacoes.map((item) => {
                                 const isActive = item.id === selectedId && rightPanel === "detalhes";
                                 const canDelete = userRole === "ipa" && item.statusFinanceiro !== "Pago";
                                 return (
@@ -2124,6 +2226,14 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                           </tbody>
                         </table>
                       </div>
+
+                      <PaginacaoTabela
+                        currentPage={safeIpaPage}
+                        totalPages={totalSolicitacoesPages}
+                        totalItems={filteredSolicitacoes.length}
+                        itemsPerPage={ITEMS_PER_PAGE}
+                        onPageChange={setIpaPage}
+                      />
                     </>
                   )}
                 </div>
@@ -2189,7 +2299,10 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                     <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                       <select
                         value={financeUrgenciaFilter}
-                        onChange={(e) => setFinanceUrgenciaFilter(e.target.value as any)}
+                        onChange={(e) => {
+                          setFinanceUrgenciaFilter(e.target.value as any);
+                          setFinancePage(1);
+                        }}
                         className="bg-[#080808] border border-[#222] text-[#ccc] text-[10px] sm:text-[11px] px-2.5 py-1.5 rounded-lg outline-none cursor-pointer hover:border-[#333] transition-colors w-full sm:w-auto"
                       >
                         <option value="all">Todas as Urgências</option>
@@ -2200,7 +2313,10 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
 
                       <select
                         value={financeDateFilter}
-                        onChange={(e) => setFinanceDateFilter(e.target.value as any)}
+                        onChange={(e) => {
+                          setFinanceDateFilter(e.target.value as any);
+                          setFinancePage(1);
+                        }}
                         className="bg-[#080808] border border-[#222] text-[#ccc] text-[10px] sm:text-[11px] px-2.5 py-1.5 rounded-lg outline-none cursor-pointer hover:border-[#333] transition-colors w-full sm:w-auto"
                       >
                         <option value="all">Todas as Datas</option>
@@ -2212,223 +2328,113 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                     </div>
                   </div>
 
-                  {(() => {
-                    const filteredFinance = solicitacoes
-                      .filter(s => {
-                        if (s.statusIPA === "Rascunho") return false;
-                        if (financeUrgenciaFilter !== "all") {
-                          if ((s.urgencia || "nao_urgente") !== financeUrgenciaFilter) return false;
-                        }
-                        if (financeDateFilter !== "all") {
-                          if (!s.data_atendimento) return false;
-                          const today = new Date();
-                          today.setHours(0, 0, 0, 0);
-                          let targetDateStr = s.data_atendimento;
-                          if (targetDateStr.includes('/')) {
-                            const parts = targetDateStr.split('/');
-                            if (parts.length === 3) targetDateStr = `${parts[2]}-${parts[1]}-${parts[0]}`;
-                          }
-                          const itemDate = new Date(targetDateStr + "T00:00:00");
-                          const diffTime = itemDate.getTime() - today.getTime();
-                          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                          if (financeDateFilter === "hoje") return diffDays === 0;
-                          if (financeDateFilter === "amanha") return diffDays === 1;
-                          if (financeDateFilter === "semana") return diffDays >= 0 && diffDays <= 7;
-                          if (financeDateFilter === "atrasados") return diffDays < 0 && s.statusFinanceiro === 'Pendente';
-                        }
-                        return true;
-                      })
-                      .sort((a, b) => {
-                        // 1. Pagamentos Pendentes vêm antes dos Pagos
-                        if (a.statusFinanceiro === "Pendente" && b.statusFinanceiro === "Pago") return -1;
-                        if (a.statusFinanceiro === "Pago" && b.statusFinanceiro === "Pendente") return 1;
-
-                        // 2. Prioridade por Urgência (Urgente = 1, Média = 2, Não Urgente = 3)
-                        if (a.statusFinanceiro === "Pendente" && b.statusFinanceiro === "Pendente") {
-                          const peso: Record<string, number> = { urgente: 1, media: 2, nao_urgente: 3 };
-                          const pesoA = peso[a.urgencia || "nao_urgente"] || 3;
-                          const pesoB = peso[b.urgencia || "nao_urgente"] || 3;
-                          if (pesoA !== pesoB) return pesoA - pesoB;
-                        }
-
-                        // 3. Ordem cronológica decrescente
-                        return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
-                      });
-
-                    if (filteredFinance.length === 0) {
-                      return (
-                        <div className="py-8 text-center text-[#555] text-[11px]">
-                          Nenhuma aprovação ou pagamento pendente.
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <>
-                        {/* MOBILE: CARDS VIEW */}
-                        {mobileViewMode === "cards" && (
-                          <div className="sm:hidden divide-y divide-[#1a1a1a]/60">
-                            {filteredFinance.map((item) => {
-                              const isActive = item.id === selectedId && rightPanel === "detalhes";
-                              return (
-                                <div
-                                  key={item.id}
-                                  onClick={() => openDetalhes(item.id)}
-                                  className={`p-3 transition-colors cursor-pointer active:bg-[#151515] flex flex-col gap-1.5 ${
-                                    isActive ? "bg-[#141414]" : "hover:bg-[#0e0e0e]"
-                                  }`}
-                                >
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-1.5">
-                                      <span className="font-mono text-[10px] text-[#777] bg-[#141414] px-1.5 py-0.5 rounded border border-[#222]">
-                                        {item.id}
-                                      </span>
-                                      {item.data && (
-                                        <span className="text-[10px] text-[#555]">{item.data}</span>
-                                      )}
-                                    </div>
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                      <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
-                                      <StatusPill
-                                        label={item.statusFinanceiro}
-                                        variant={
-                                          item.statusFinanceiro === "Pago"
-                                            ? "blue"
-                                            : item.statusFinanceiro === "Cancelado"
-                                            ? "red"
-                                            : "default"
-                                        }
-                                      />
-                                      <button className="text-[10px] px-2 py-0.5 rounded bg-[#3B82F6]/10 text-[#3B82F6] font-medium border border-[#3B82F6]/20">
-                                        {item.statusFinanceiro === "Pendente" ? "Pagar" : "Ver"}
-                                      </button>
-                                    </div>
+                  {filteredFinance.length === 0 ? (
+                    <div className="py-8 text-center text-[#555] text-[11px]">
+                      Nenhuma aprovação ou pagamento pendente.
+                    </div>
+                  ) : (
+                    <>
+                      {/* MOBILE: CARDS VIEW */}
+                      {mobileViewMode === "cards" && (
+                        <div className="sm:hidden divide-y divide-[#1a1a1a]/60">
+                          {paginatedFinanceSolicitacoes.map((item) => {
+                            const isActive = item.id === selectedId && rightPanel === "detalhes";
+                            return (
+                              <div
+                                key={item.id}
+                                onClick={() => openDetalhes(item.id)}
+                                className={`p-3 transition-colors cursor-pointer active:bg-[#151515] flex flex-col gap-1.5 ${
+                                  isActive ? "bg-[#141414]" : "hover:bg-[#0e0e0e]"
+                                }`}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-mono text-[10px] text-[#777] bg-[#141414] px-1.5 py-0.5 rounded border border-[#222]">
+                                      {item.id}
+                                    </span>
+                                    {item.data && (
+                                      <span className="text-[10px] text-[#555]">{item.data}</span>
+                                    )}
                                   </div>
-                                  <div className="flex items-end justify-between gap-2 mt-0.5">
-                                    <div className="min-w-0 flex-1">
-                                      <p className="text-[12px] font-semibold text-[#eee] truncate leading-tight">
-                                        {item.clinica}
-                                      </p>
-                                      <div className="text-[10px] text-[#666] mt-0.5 flex items-center min-w-0">
-                                        <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
-                                      </div>
-                                    </div>
-                                    <div className="text-right shrink-0">
-                                      <span className="text-[12px] font-bold text-[#3B82F6]">
-                                        {brl(item.valor)}
-                                      </span>
-                                    </div>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
+                                    <StatusPill
+                                      label={item.statusFinanceiro}
+                                      variant={
+                                        item.statusFinanceiro === "Pago"
+                                          ? "blue"
+                                          : item.statusFinanceiro === "Cancelado"
+                                          ? "red"
+                                          : "default"
+                                      }
+                                    />
+                                    <button className="text-[10px] px-2 py-0.5 rounded bg-[#3B82F6]/10 text-[#3B82F6] font-medium border border-[#3B82F6]/20">
+                                      {item.statusFinanceiro === "Pendente" ? "Pagar" : "Ver"}
+                                    </button>
                                   </div>
                                 </div>
-                              );
-                            })}
-                          </div>
-                        )}
+                                <div className="flex items-end justify-between gap-2 mt-0.5">
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-[12px] font-semibold text-[#eee] truncate leading-tight">
+                                      {item.clinica}
+                                    </p>
+                                    <div className="text-[10px] text-[#666] mt-0.5 flex items-center min-w-0">
+                                      <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
+                                    </div>
+                                  </div>
+                                  <div className="text-right shrink-0">
+                                    <span className="text-[12px] font-bold text-[#3B82F6]">
+                                      {brl(item.valor)}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
 
-                        {/* MOBILE: COMPACT TABLE (when toggled on mobile) */}
-                        {mobileViewMode === "table" && (
-                          <div className="sm:hidden overflow-x-hidden">
-                            <table className="w-full text-left table-fixed">
-                              <thead>
-                                <tr className="border-b border-[#1a1a1a]">
-                                  <th className="w-[58px] px-2 py-2 text-[9px] font-semibold text-[#444] uppercase tracking-wider">ID</th>
-                                  <th className="px-2 py-2 text-[9px] font-semibold text-[#444] uppercase tracking-wider">Clínica / Cliente</th>
-                                  <th className="w-[74px] px-2 py-2 text-[9px] font-semibold text-[#444] uppercase tracking-wider text-right">Valor</th>
-                                  <th className="w-[84px] px-2 py-2 text-[9px] font-semibold text-[#444] uppercase tracking-wider text-right">Ação</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {filteredFinance.map((item) => {
-                                  const isActive = item.id === selectedId && rightPanel === "detalhes";
-                                  return (
-                                    <tr
-                                      key={item.id}
-                                      onClick={() => openDetalhes(item.id)}
-                                      className={`border-b border-[#1a1a1a]/50 cursor-pointer text-[11px] spring-hover ${
-                                        isActive ? "bg-[#111]" : "hover:bg-[#0f0f0f]"
-                                      }`}
-                                    >
-                                      <td className="px-2 py-2 font-mono text-[10px] text-[#555] truncate">{item.id}</td>
-                                      <td className="px-2 py-2 min-w-0">
-                                        <div className="font-medium text-[#ddd] text-[11px] truncate leading-tight">{item.clinica}</div>
-                                        <div className="text-[9px] text-[#666] mt-0.5 flex items-center min-w-0">
-                                          <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
-                                        </div>
-                                        <div className="mt-0.5">
-                                          <DataSolicitacaoCell createdAt={item.created_at} fallbackData={item.data} compact />
-                                        </div>
-                                      </td>
-                                      <td className="px-2 py-2 text-[#888] font-medium text-right text-[10px] truncate">{brl(item.valor)}</td>
-                                      <td className="px-2 py-2 text-right">
-                                        <div className="flex flex-col gap-0.5 items-end">
-                                          <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
-                                          <button className="text-[10px] px-2 py-0.5 rounded bg-[#3B82F6]/10 text-[#3B82F6] font-medium border border-[#3B82F6]/20">
-                                            {item.statusFinanceiro === "Pendente" ? "Pagar" : "Ver"}
-                                          </button>
-                                        </div>
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
-
-                        {/* DESKTOP TABLE (sm and above) */}
-                        <div className="hidden sm:block overflow-x-auto no-scrollbar">
-                          <table className="w-full text-left">
+                      {/* MOBILE: COMPACT TABLE (when toggled on mobile) */}
+                      {mobileViewMode === "table" && (
+                        <div className="sm:hidden overflow-x-hidden">
+                          <table className="w-full text-left table-fixed">
                             <thead>
                               <tr className="border-b border-[#1a1a1a]">
-                                <th className="w-[84px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">ID</th>
-                                <th className="w-[155px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Data Solicitação</th>
-                                <th className="w-[25%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Clínica</th>
-                                <th className="w-[25%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Empresa Cliente</th>
-                                <th className="w-[11%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Valor</th>
-                                <th className="w-[8%] px-4 py-3 md:px-4 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-center">Urgência</th>
-                                <th className="w-[11%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Status Financeiro</th>
-                                <th className="w-[90px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">Ação</th>
+                                <th className="w-[58px] px-2 py-2 text-[9px] font-semibold text-[#444] uppercase tracking-wider">ID</th>
+                                <th className="px-2 py-2 text-[9px] font-semibold text-[#444] uppercase tracking-wider">Clínica / Cliente</th>
+                                <th className="w-[74px] px-2 py-2 text-[9px] font-semibold text-[#444] uppercase tracking-wider text-right">Valor</th>
+                                <th className="w-[84px] px-2 py-2 text-[9px] font-semibold text-[#444] uppercase tracking-wider text-right">Ação</th>
                               </tr>
                             </thead>
                             <tbody>
-                              {filteredFinance.map((item) => {
+                              {paginatedFinanceSolicitacoes.map((item) => {
                                 const isActive = item.id === selectedId && rightPanel === "detalhes";
                                 return (
                                   <tr
                                     key={item.id}
                                     onClick={() => openDetalhes(item.id)}
-                                    className={`border-b border-[#1a1a1a]/50 cursor-pointer text-[12px] transition-colors duration-150 ${
+                                    className={`border-b border-[#1a1a1a]/50 cursor-pointer text-[11px] spring-hover ${
                                       isActive ? "bg-[#111]" : "hover:bg-[#0f0f0f]"
                                     }`}
                                   >
-                                    <td className="px-4 py-3 md:px-6 md:py-3.5 font-mono text-[11px] text-[#555] whitespace-nowrap">{item.id}</td>
-                                    <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
-                                      <DataSolicitacaoCell createdAt={item.created_at} fallbackData={item.data} />
+                                    <td className="px-2 py-2 font-mono text-[10px] text-[#555] truncate">{item.id}</td>
+                                    <td className="px-2 py-2 min-w-0">
+                                      <div className="font-medium text-[#ddd] text-[11px] truncate leading-tight">{item.clinica}</div>
+                                      <div className="text-[9px] text-[#666] mt-0.5 flex items-center min-w-0">
+                                        <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} compact />
+                                      </div>
+                                      <div className="mt-0.5">
+                                        <DataSolicitacaoCell createdAt={item.created_at} fallbackData={item.data} compact />
+                                      </div>
                                     </td>
-                                    <td className="px-4 py-3 md:px-5 md:py-3.5 font-medium text-[#ddd]">{item.clinica}</td>
-                                    <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#777]">
-                                      <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} />
-                                    </td>
-                                    <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#999] font-medium whitespace-nowrap tabular-nums">{brl(item.valor)}</td>
-                                    <td className="px-4 py-3 md:px-5 md:py-3.5 text-center">
-                                      <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
-                                    </td>
-                                    <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
-                                      <StatusPill
-                                        label={item.statusFinanceiro}
-                                        variant={
-                                          item.statusFinanceiro === "Pago"
-                                            ? "blue"
-                                            : item.statusFinanceiro === "Cancelado"
-                                            ? "red"
-                                            : "default"
-                                        }
-                                      />
-                                    </td>
-                                    <td className="px-4 py-3 md:px-6 md:py-3.5 text-right whitespace-nowrap">
-                                      <button className="text-[11px] text-[#3B82F6] hover:text-[#2563EB] font-medium transition-colors">
-                                        {item.statusFinanceiro === "Pendente" ? "Processar" : "Ver"}
-                                      </button>
+                                    <td className="px-2 py-2 text-[#888] font-medium text-right text-[10px] truncate">{brl(item.valor)}</td>
+                                    <td className="px-2 py-2 text-right">
+                                      <div className="flex flex-col gap-0.5 items-end">
+                                        <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
+                                        <button className="text-[10px] px-2 py-0.5 rounded bg-[#3B82F6]/10 text-[#3B82F6] font-medium border border-[#3B82F6]/20">
+                                          {item.statusFinanceiro === "Pendente" ? "Pagar" : "Ver"}
+                                        </button>
+                                      </div>
                                     </td>
                                   </tr>
                                 );
@@ -2436,9 +2442,79 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                             </tbody>
                           </table>
                         </div>
-                      </>
-                    );
-                  })()}
+                      )}
+
+                      {/* DESKTOP TABLE (sm and above) */}
+                      <div className="hidden sm:block overflow-x-auto no-scrollbar">
+                        <table className="w-full text-left">
+                          <thead>
+                            <tr className="border-b border-[#1a1a1a]">
+                              <th className="w-[84px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">ID</th>
+                              <th className="w-[155px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Data Solicitação</th>
+                              <th className="w-[25%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Clínica</th>
+                              <th className="w-[25%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Empresa Cliente</th>
+                              <th className="w-[11%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Valor</th>
+                              <th className="w-[8%] px-4 py-3 md:px-4 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-center">Urgência</th>
+                              <th className="w-[11%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">Status Financeiro</th>
+                              <th className="w-[90px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">Ação</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {paginatedFinanceSolicitacoes.map((item) => {
+                              const isActive = item.id === selectedId && rightPanel === "detalhes";
+                              return (
+                                <tr
+                                  key={item.id}
+                                  onClick={() => openDetalhes(item.id)}
+                                  className={`border-b border-[#1a1a1a]/50 cursor-pointer text-[12px] transition-colors duration-150 ${
+                                    isActive ? "bg-[#111]" : "hover:bg-[#0f0f0f]"
+                                  }`}
+                                >
+                                  <td className="px-4 py-3 md:px-6 md:py-3.5 font-mono text-[11px] text-[#555] whitespace-nowrap">{item.id}</td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
+                                    <DataSolicitacaoCell createdAt={item.created_at} fallbackData={item.data} />
+                                  </td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 font-medium text-[#ddd]">{item.clinica}</td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#777]">
+                                    <EmpresasResumo empresasList={item.empresasList} fallback={item.cliente} />
+                                  </td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#999] font-medium whitespace-nowrap tabular-nums">{brl(item.valor)}</td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 text-center">
+                                    <UrgenciaBadge urgencia={item.urgencia} statusFinanceiro={item.statusFinanceiro} />
+                                  </td>
+                                  <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
+                                    <StatusPill
+                                      label={item.statusFinanceiro}
+                                      variant={
+                                        item.statusFinanceiro === "Pago"
+                                          ? "blue"
+                                          : item.statusFinanceiro === "Cancelado"
+                                          ? "red"
+                                          : "default"
+                                      }
+                                    />
+                                  </td>
+                                  <td className="px-4 py-3 md:px-6 md:py-3.5 text-right whitespace-nowrap">
+                                    <button className="text-[11px] text-[#3B82F6] hover:text-[#2563EB] font-medium transition-colors">
+                                      {item.statusFinanceiro === "Pendente" ? "Processar" : "Ver"}
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <PaginacaoTabela
+                        currentPage={safeFinancePage}
+                        totalPages={totalFinancePages}
+                        totalItems={filteredFinance.length}
+                        itemsPerPage={ITEMS_PER_PAGE}
+                        onPageChange={setFinancePage}
+                      />
+                    </>
+                  )}
                 </div>
               </motion.div>
             )}
@@ -3107,6 +3183,113 @@ function InputField({
         placeholder={placeholder}
         className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
       />
+    </div>
+  );
+}
+
+/* ── Paginação Completa de Tabelas (até 15 itens por página) ── */
+function PaginacaoTabela({
+  currentPage,
+  totalPages,
+  totalItems,
+  itemsPerPage,
+  onPageChange,
+}: {
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+  itemsPerPage: number;
+  onPageChange: (page: number) => void;
+}) {
+  if (totalItems === 0) return null;
+
+  const startItem = (currentPage - 1) * itemsPerPage + 1;
+  const endItem = Math.min(currentPage * itemsPerPage, totalItems);
+
+  const getPageNumbers = (): (number | "ellipsis")[] => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+
+    const pages: (number | "ellipsis")[] = [1];
+
+    if (currentPage > 3) {
+      pages.push("ellipsis");
+    }
+
+    const start = Math.max(2, currentPage - 1);
+    const end = Math.min(totalPages - 1, currentPage + 1);
+
+    for (let p = start; p <= end; p++) {
+      pages.push(p);
+    }
+
+    if (currentPage < totalPages - 2) {
+      pages.push("ellipsis");
+    }
+
+    pages.push(totalPages);
+    return pages;
+  };
+
+  const pages = getPageNumbers();
+
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3 border-t border-[#1a1a1a] bg-[#0a0a0a]/60">
+      <p className="text-[10px] sm:text-[11px] text-[#666] tabular-nums">
+        Mostrando <span className="text-[#ccc] font-medium">{startItem}</span>–
+        <span className="text-[#ccc] font-medium">{endItem}</span> de{" "}
+        <span className="text-[#ccc] font-medium">{totalItems}</span>{" "}
+        {totalItems === 1 ? "solicitação" : "solicitações"}
+      </p>
+
+      <div className="flex items-center justify-between sm:justify-end gap-1.5">
+        <button
+          type="button"
+          onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+          disabled={currentPage <= 1}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#222] bg-[#080808] hover:bg-[#141414] disabled:opacity-40 disabled:hover:bg-[#080808] disabled:cursor-not-allowed text-[10px] sm:text-[11px] text-[#bbb] font-medium transition-colors cursor-pointer"
+        >
+          <ChevronLeft size={13} />
+          <span>Anterior</span>
+        </button>
+
+        <div className="flex items-center gap-1">
+          {pages.map((p, idx) =>
+            p === "ellipsis" ? (
+              <span
+                key={`ellipsis-${idx}`}
+                className="px-1.5 text-[11px] text-[#555] select-none"
+              >
+                ...
+              </span>
+            ) : (
+              <button
+                key={p}
+                type="button"
+                onClick={() => onPageChange(p)}
+                className={`min-w-[28px] h-7 px-2 rounded-lg text-[11px] font-medium tabular-nums border transition-colors cursor-pointer ${
+                  p === currentPage
+                    ? "bg-[#3B82F6] border-[#3B82F6] text-white font-semibold"
+                    : "bg-[#080808] border-[#222] text-[#888] hover:text-[#eee] hover:bg-[#141414]"
+                }`}
+              >
+                {p}
+              </button>
+            )
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
+          disabled={currentPage >= totalPages}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#222] bg-[#080808] hover:bg-[#141414] disabled:opacity-40 disabled:hover:bg-[#080808] disabled:cursor-not-allowed text-[10px] sm:text-[11px] text-[#bbb] font-medium transition-colors cursor-pointer"
+        >
+          <span>Próxima</span>
+          <ChevronRight size={13} />
+        </button>
+      </div>
     </div>
   );
 }
