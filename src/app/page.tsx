@@ -250,8 +250,10 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
   const [reportPeriod, setReportPeriod] = useState<"mes" | "dia">("mes");
   const [financeDateFilter, setFinanceDateFilter] = useState<"all"|"hoje"|"amanha"|"semana"|"atrasados">("all");
   const [financeUrgenciaFilter, setFinanceUrgenciaFilter] = useState<"all" | "urgente" | "media" | "nao_urgente">("all");
+  const [financeStatusFilter, setFinanceStatusFilter] = useState<"all" | "Pendente" | "Pago">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [empresaFilter, setEmpresaFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "Pendente" | "Pago">("all");
   const [dashboardPage, setDashboardPage] = useState(1);
   const [ipaPage, setIpaPage] = useState(1);
   const [financePage, setFinancePage] = useState(1);
@@ -645,11 +647,12 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
     return Array.from(names).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [mockEmpresas, solicitacoes]);
 
-  const hasActiveFilter = searchQuery.trim() !== "" || empresaFilter !== "all";
+  const hasActiveFilter = searchQuery.trim() !== "" || empresaFilter !== "all" || statusFilter !== "all";
 
   const clearFilters = useCallback(() => {
     setSearchQuery("");
     setEmpresaFilter("all");
+    setStatusFilter("all");
     setDashboardPage(1);
     setIpaPage(1);
   }, []);
@@ -666,6 +669,12 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
     setIpaPage(1);
   }, []);
 
+  const handleStatusFilterChange = useCallback((v: "all" | "Pendente" | "Pago") => {
+    setStatusFilter(v);
+    setDashboardPage(1);
+    setIpaPage(1);
+  }, []);
+
   // Lista filtrada para Dashboard e Setor IPA
   const filteredSolicitacoes = useMemo(() => {
     const normalize = (v?: string | null) =>
@@ -678,6 +687,13 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
     const query = normalize(searchQuery);
 
     return solicitacoes.filter((s) => {
+      if (statusFilter === "Pendente" && (s.statusFinanceiro !== "Pendente" || s.statusIPA === "Rascunho")) {
+        return false;
+      }
+      if (statusFilter === "Pago" && s.statusFinanceiro !== "Pago") {
+        return false;
+      }
+
       if (empresaFilter !== "all") {
         const matchesEmpresa =
           (Array.isArray(s.empresasList) && s.empresasList.some((emp) => emp === empresaFilter)) ||
@@ -703,13 +719,14 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
 
       return true;
     });
-  }, [solicitacoes, empresaFilter, searchQuery]);
+  }, [solicitacoes, statusFilter, empresaFilter, searchQuery]);
 
   // Lista filtrada e ordenada para a aba Financeiro
   const filteredFinance = useMemo(() => {
     return solicitacoes
       .filter((s) => {
         if (s.statusIPA === "Rascunho") return false;
+        if (financeStatusFilter !== "all" && s.statusFinanceiro !== financeStatusFilter) return false;
         if (financeUrgenciaFilter !== "all") {
           if ((s.urgencia || "nao_urgente") !== financeUrgenciaFilter) return false;
         }
@@ -745,7 +762,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
 
         return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
       });
-  }, [solicitacoes, financeUrgenciaFilter, financeDateFilter]);
+  }, [solicitacoes, financeStatusFilter, financeUrgenciaFilter, financeDateFilter]);
 
   // Paginação (até 15 itens por página)
   const totalSolicitacoesPages = Math.max(1, Math.ceil(filteredSolicitacoes.length / ITEMS_PER_PAGE));
@@ -1701,6 +1718,8 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                         setSearchQuery={handleSearchChange}
                         empresaFilter={empresaFilter}
                         setEmpresaFilter={handleEmpresaFilterChange}
+                        statusFilter={statusFilter}
+                        setStatusFilter={handleStatusFilterChange}
                         empresasOptions={empresasFiltroOptions}
                         showEmpresaSelect={userRole !== "empresa"}
                         hasActiveFilter={hasActiveFilter}
@@ -1986,6 +2005,8 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                         setSearchQuery={handleSearchChange}
                         empresaFilter={empresaFilter}
                         setEmpresaFilter={handleEmpresaFilterChange}
+                        statusFilter={statusFilter}
+                        setStatusFilter={handleStatusFilterChange}
                         empresasOptions={empresasFiltroOptions}
                         showEmpresaSelect={userRole !== "empresa"}
                         hasActiveFilter={hasActiveFilter}
@@ -2297,6 +2318,40 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                      {/* Filtro rápido Todos / Pendentes / Pagos */}
+                      <div className="flex items-center bg-[#080808] border border-[#222] rounded-lg p-0.5 shrink-0">
+                        {(
+                          [
+                            { id: "all", label: "Todos" },
+                            { id: "Pendente", label: "Pendentes" },
+                            { id: "Pago", label: "Pagos" },
+                          ] as const
+                        ).map((opt) => {
+                          const isActive = financeStatusFilter === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setFinanceStatusFilter(opt.id);
+                                setFinancePage(1);
+                              }}
+                              className={`px-2.5 py-1 rounded-md text-[10px] sm:text-[11px] font-medium transition-colors cursor-pointer ${
+                                isActive
+                                  ? opt.id === "Pendente"
+                                    ? "bg-[#F59E0B]/15 text-[#fbbf24]"
+                                    : opt.id === "Pago"
+                                    ? "bg-[#3B82F6]/15 text-[#3B82F6]"
+                                    : "bg-[#222] text-white"
+                                  : "text-[#666] hover:text-[#ccc]"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
                       <select
                         value={financeUrgenciaFilter}
                         onChange={(e) => {
@@ -3294,12 +3349,14 @@ function PaginacaoTabela({
   );
 }
 
-/* ── Barra de Pesquisa e Filtro por Empresa (Dashboard / Setor IPA) ── */
+/* ── Barra de Pesquisa e Filtro por Empresa / Status (Dashboard / Setor IPA) ── */
 function BarraPesquisaFiltro({
   searchQuery,
   setSearchQuery,
   empresaFilter,
   setEmpresaFilter,
+  statusFilter,
+  setStatusFilter,
   empresasOptions,
   showEmpresaSelect = true,
   hasActiveFilter,
@@ -3309,6 +3366,8 @@ function BarraPesquisaFiltro({
   setSearchQuery: (v: string) => void;
   empresaFilter: string;
   setEmpresaFilter: (v: string) => void;
+  statusFilter: "all" | "Pendente" | "Pago";
+  setStatusFilter: (v: "all" | "Pendente" | "Pago") => void;
   empresasOptions: string[];
   showEmpresaSelect?: boolean;
   hasActiveFilter: boolean;
@@ -3316,6 +3375,37 @@ function BarraPesquisaFiltro({
 }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+      {/* Filtro rápido Todos / Pendentes / Pagos */}
+      <div className="flex items-center bg-[#080808] border border-[#222] rounded-lg p-0.5 shrink-0 w-fit">
+        {(
+          [
+            { id: "all", label: "Todos" },
+            { id: "Pendente", label: "Pendentes" },
+            { id: "Pago", label: "Pagos" },
+          ] as const
+        ).map((opt) => {
+          const isActive = statusFilter === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setStatusFilter(opt.id)}
+              className={`px-2.5 py-1 rounded-md text-[10px] sm:text-[11px] font-medium transition-colors cursor-pointer ${
+                isActive
+                  ? opt.id === "Pendente"
+                    ? "bg-[#F59E0B]/15 text-[#fbbf24]"
+                    : opt.id === "Pago"
+                    ? "bg-[#3B82F6]/15 text-[#3B82F6]"
+                    : "bg-[#222] text-white"
+                  : "text-[#666] hover:text-[#ccc]"
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Campo de busca geral */}
       <div className="relative w-full sm:w-[240px] md:w-[280px] xl:w-[320px]">
         <Search
