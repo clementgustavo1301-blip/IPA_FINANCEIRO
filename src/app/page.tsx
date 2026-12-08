@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import AuthScreen from "@/components/AuthScreen";
 import IpaLogo from "@/components/IpaLogo";
 import WhatsAppTab from "@/components/WhatsAppTab";
+import PagamentosRecebidosTab from "@/components/PagamentosRecebidosTab";
 import {
   MessageSquare,
   LayoutDashboard,
@@ -47,6 +48,7 @@ import {
   AlertTriangle,
   Trash2,
   Search,
+  ArrowDownLeft,
 } from "lucide-react";
 
 /* ──────────────────────────────────────────────────────────────
@@ -215,7 +217,7 @@ interface Solicitacao {
 }
 
 type RightPanel = "none" | "nova" | "detalhes" | "editar";
-type NavTab = "dashboard" | "ipa" | "financeiro" | "relatorios" | "configuracoes" | "acessos" | "whatsapp";
+type NavTab = "dashboard" | "ipa" | "financeiro" | "recebimentos" | "relatorios" | "configuracoes" | "acessos" | "whatsapp";
 
 /* ──────────────────────────────────────────────────────────────
    MOCK DATA (matching design spec)
@@ -1456,6 +1458,7 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
     { id: "dashboard", icon: <LayoutDashboard size={18} strokeWidth={1.5} />, label: "Dashboard" },
     ...(userRole === "ipa" ? [{ id: "ipa" as NavTab, icon: <FileText size={18} strokeWidth={1.5} />, label: "Setor IPA" }] : []),
     ...(userRole === "financeiro" ? [{ id: "financeiro" as NavTab, icon: <DollarSign size={18} strokeWidth={1.5} />, label: "Financeiro" }] : []),
+    ...(userRole === "ipa" || userRole === "financeiro" ? [{ id: "recebimentos" as NavTab, icon: <ArrowDownLeft size={18} strokeWidth={1.7} />, label: "Recebimentos" }] : []),
     ...(userRole === "empresa" ? [{ id: "ipa" as NavTab, icon: <FileText size={18} strokeWidth={1.5} />, label: "Minhas Solicitações" }] : []),
     ...(userRole !== "empresa" ? [{ id: "relatorios" as NavTab, icon: <BarChart3 size={18} strokeWidth={1.5} />, label: "Relatórios" }] : []),
     ...(userRole === "ipa" ? [{ id: "acessos" as NavTab, icon: <Users size={18} strokeWidth={1.5} />, label: "Acessos" }] : []),
@@ -1541,7 +1544,10 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
             return (
               <button
                 key={item.id}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  if (item.id === "recebimentos") setRightPanel("none");
+                }}
                 title={sidebarCollapsed ? item.label : undefined}
                 className={`w-full flex items-center rounded-lg text-[13px] font-medium transition-all duration-200 ${
                   sidebarCollapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2"
@@ -1599,7 +1605,11 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
             >
               <Menu size={18} />
             </button>
-            <h1 className="text-[13px] sm:text-[15px] font-semibold tracking-tight">Dashboard</h1>
+            <h1 className="text-[13px] sm:text-[15px] font-semibold tracking-tight">
+              {activeTab === "recebimentos"
+                ? "Pagamentos Recebidos — ECOCLINIC"
+                : navItems.find((i) => i.id === activeTab)?.label || "Dashboard"}
+            </h1>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -1627,6 +1637,22 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
 
         {/* Content Row: Dashboard + Side Panel */}
         <div className="flex-1 flex min-h-0 overflow-hidden relative">
+          {activeTab === "recebimentos" && (userRole === "ipa" || userRole === "financeiro") ? (
+            <PagamentosRecebidosTab
+              session={session}
+              userRole={userRole}
+              userName={userName}
+              empresas={mockEmpresas}
+              onEmpresaCadastrada={(novaEmpresa) => {
+                setMockEmpresas((prev) =>
+                  prev.some((emp) => emp.id === novaEmpresa.id || emp.nome === novaEmpresa.nome)
+                    ? prev
+                    : [...prev, novaEmpresa]
+                );
+              }}
+            />
+          ) : (
+            <>
           {/* ── DASHBOARD SECTION ── */}
           {/* ── MAIN CONTENT SECTION ── */}
           <section className="flex-1 min-w-0 overflow-y-auto no-scrollbar flex flex-col">
@@ -3056,6 +3082,8 @@ function DashboardSGF({ session, userRole }: { session: any, userRole: "ipa" | "
               </motion.aside>
             )}
           </AnimatePresence>
+            </>
+          )}
         </div>
       </div>
       
