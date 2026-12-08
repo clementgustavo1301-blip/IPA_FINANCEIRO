@@ -14,12 +14,16 @@ import {
   ChevronRight,
   X,
   Building2,
+  User,
   Users,
   Copy,
   MapPin,
   Calendar,
   Check,
   CheckCircle2,
+  CreditCard,
+  Banknote,
+  QrCode,
   ArrowRight,
   Pencil,
   Clock,
@@ -30,12 +34,18 @@ import {
 } from "lucide-react";
 
 type UrgenciaNivel = "urgente" | "media" | "nao_urgente";
+type TipoPagador = "juridica" | "fisica";
+type FormaPagamento = "pix" | "credito" | "debito" | "dinheiro";
 
 interface PagamentoRecebido {
   id: string;
   db_id: string;
   created_at?: string;
   empresaRecebedora: string;
+  tipoPagador: TipoPagador;
+  pagadorNome?: string;
+  pagadorCpf?: string;
+  formaPagamento: FormaPagamento;
   pagadora: string;
   empresasList: string[];
   qtdColaboradores: number;
@@ -54,8 +64,6 @@ interface PagamentoRecebido {
   nota_fiscal_size?: string;
   solicitado_por_nome?: string;
   observacao?: string;
-  chave_pix?: string;
-  recebedor_pix?: string;
 }
 
 interface EmpresaOption {
@@ -75,6 +83,58 @@ interface PagamentosRecebidosTabProps {
 
 const ITEMS_PER_PAGE = 15;
 const EMPRESA_RECEBEDORA_FIXA = "ECOCLINIC";
+
+const FORMAS_PAGAMENTO: { id: FormaPagamento; label: string }[] = [
+  { id: "pix", label: "PIX" },
+  { id: "credito", label: "Crédito" },
+  { id: "debito", label: "Débito" },
+  { id: "dinheiro", label: "Dinheiro" },
+];
+
+function formatFormaPagamento(forma?: string): string {
+  switch (forma) {
+    case "credito":
+      return "Crédito";
+    case "debito":
+      return "Débito";
+    case "dinheiro":
+      return "Dinheiro";
+    case "pix":
+    default:
+      return "PIX";
+  }
+}
+
+function FormaPagamentoBadge({ forma }: { forma?: FormaPagamento }) {
+  const f = forma || "pix";
+  const label = formatFormaPagamento(f);
+  const icon =
+    f === "pix" ? (
+      <QrCode size={11} />
+    ) : f === "dinheiro" ? (
+      <Banknote size={11} />
+    ) : (
+      <CreditCard size={11} />
+    );
+
+  const style =
+    f === "pix"
+      ? "bg-[#10B981]/10 border-[#10B981]/25 text-[#34D399]"
+      : f === "credito"
+      ? "bg-[#3B82F6]/10 border-[#3B82F6]/25 text-[#60A5FA]"
+      : f === "debito"
+      ? "bg-[#06B6D4]/10 border-[#06B6D4]/25 text-[#22D3EE]"
+      : "bg-[#F59E0B]/10 border-[#F59E0B]/25 text-[#FBBF24]";
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium border whitespace-nowrap ${style}`}
+    >
+      {icon}
+      <span>{label}</span>
+    </span>
+  );
+}
 
 function brl(value: number): string {
   return value.toLocaleString("pt-BR", {
@@ -123,94 +183,6 @@ function calcularUrgenciaPorData(dataAtendimento?: string | null): UrgenciaNivel
   if (diffDays <= 0) return "urgente";
   if (diffDays <= 2) return "media";
   return "nao_urgente";
-}
-
-function formatUrgenciaInfo(urgencia?: string): {
-  label: string;
-  prazo: string;
-  cor: "red" | "amber" | "emerald";
-} {
-  switch (urgencia) {
-    case "urgente":
-      return { label: "Urgente", prazo: "Hoje", cor: "red" };
-    case "media":
-      return { label: "Média", prazo: "2 dias", cor: "amber" };
-    case "nao_urgente":
-    default:
-      return { label: "Não Urgente", prazo: "3 dias", cor: "emerald" };
-  }
-}
-
-function UrgenciaBadge({
-  urgencia,
-  statusFinanceiro,
-  showLabel = false,
-}: {
-  urgencia?: string;
-  statusFinanceiro?: string;
-  showLabel?: boolean;
-}) {
-  if (statusFinanceiro === "Recebido" || statusFinanceiro === "Cancelado") {
-    return null;
-  }
-
-  const info = formatUrgenciaInfo(urgencia);
-  const colors = {
-    red: {
-      button:
-        "bg-[#EF4444]/15 border-[#EF4444]/35 text-[#EF4444] hover:bg-[#EF4444]/25 hover:border-[#EF4444]/60",
-      full: "bg-[#EF4444]/15 border-[#EF4444]/35 text-[#F87171]",
-      icon: "text-[#EF4444]",
-      dot: "bg-[#EF4444]",
-    },
-    amber: {
-      button:
-        "bg-[#F59E0B]/15 border-[#F59E0B]/35 text-[#F59E0B] hover:bg-[#F59E0B]/25 hover:border-[#F59E0B]/60",
-      full: "bg-[#F59E0B]/15 border-[#F59E0B]/35 text-[#FBBF24]",
-      icon: "text-[#F59E0B]",
-      dot: "bg-[#F59E0B]",
-    },
-    emerald: {
-      button:
-        "bg-[#10B981]/15 border-[#10B981]/35 text-[#10B981] hover:bg-[#10B981]/25 hover:border-[#10B981]/60",
-      full: "bg-[#10B981]/15 border-[#10B981]/35 text-[#34D399]",
-      icon: "text-[#10B981]",
-      dot: "bg-[#10B981]",
-    },
-  }[info.cor];
-
-  if (showLabel) {
-    return (
-      <span
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border whitespace-nowrap ${colors.full}`}
-        title={`Urgência: ${info.label} (${info.prazo})`}
-      >
-        <AlertTriangle size={13} className={colors.icon} strokeWidth={2.2} />
-        <span className="font-semibold">{info.label}</span>
-        <span className="opacity-75 text-[10px]">({info.prazo})</span>
-      </span>
-    );
-  }
-
-  return (
-    <div className="relative group/urg inline-flex items-center justify-center">
-      <span
-        className={`inline-flex items-center justify-center w-6 h-6 rounded-md border transition-all duration-150 cursor-pointer ${colors.button}`}
-        title={`Urgência: ${info.label} (${info.prazo})`}
-      >
-        <AlertTriangle size={13} className={colors.icon} strokeWidth={2.2} />
-      </span>
-
-      <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 opacity-0 group-hover/urg:opacity-100 group-hover/urg:-translate-y-0.5 transition-all duration-150 z-50">
-        <div className="bg-[#18181b] border border-[#2e2e33] text-[#eee] text-[10px] sm:text-[11px] px-2.5 py-1 rounded-md shadow-2xl whitespace-nowrap flex items-center gap-1.5">
-          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${colors.dot}`} />
-          <span className="font-semibold text-white">{info.label}</span>
-          <span className="text-[#888]">({info.prazo})</span>
-        </div>
-        <div className="w-1.5 h-1.5 bg-[#18181b] border-r border-b border-[#2e2e33] rotate-45 mx-auto -mt-1" />
-      </div>
-    </div>
-  );
 }
 
 function StatusPill({
@@ -287,18 +259,29 @@ function DataCell({
   );
 }
 
-function EmpresasResumo({
-  empresasList,
-  fallback,
+function PagadorResumo({
+  item,
   compact = false,
 }: {
-  empresasList?: string[];
-  fallback: string;
+  item: PagamentoRecebido;
   compact?: boolean;
 }) {
-  const list = empresasList && empresasList.length > 0 ? empresasList : [fallback];
+  if (item.tipoPagador === "fisica") {
+    return (
+      <div className="flex items-center gap-1.5 min-w-0">
+        <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-[#1a1a1a] border border-[#2a2a2a] text-[#bbb] shrink-0">
+          PF
+        </span>
+        <span className={compact ? "truncate" : "leading-snug"}>
+          {item.pagadorNome || item.pagadora}
+        </span>
+      </div>
+    );
+  }
+
+  const list = item.empresasList && item.empresasList.length > 0 ? item.empresasList : [item.pagadora];
   if (list.length <= 1) {
-    return <span className={compact ? "truncate" : "leading-snug"}>{list[0] || fallback}</span>;
+    return <span className={compact ? "truncate" : "leading-snug"}>{list[0] || item.pagadora}</span>;
   }
 
   if (compact) {
@@ -353,20 +336,25 @@ export default function PagamentosRecebidosTab({
   // Filters & pagination
   const [searchQuery, setSearchQuery] = useState("");
   const [empresaFilter, setEmpresaFilter] = useState<string>("all");
+  const [formaFilter, setFormaFilter] = useState<"all" | FormaPagamento>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "Pendente" | "Recebido">("all");
   const [currentPage, setCurrentPage] = useState(1);
 
   // Form state
+  const [formTipoPagador, setFormTipoPagador] = useState<TipoPagador>("juridica");
+  const [formPagadorNome, setFormPagadorNome] = useState("");
+  const [formPagadorCpf, setFormPagadorCpf] = useState("");
+  const [formFormaPagamento, setFormFormaPagamento] = useState<FormaPagamento>("pix");
+  const [formStatusFinanceiro, setFormStatusFinanceiro] = useState<"Recebido" | "Pendente">("Recebido");
   const [formEstado, setFormEstado] = useState("RN");
   const [formCidade, setFormCidade] = useState("Natal");
   const [formPagadoras, setFormPagadoras] = useState<string[]>([]);
   const [formColabInput, setFormColabInput] = useState("");
   const [formColabs, setFormColabs] = useState<string[]>([]);
   const [formValor, setFormValor] = useState("R$ 0,00");
-  const [formPix, setFormPix] = useState("");
-  const [formRecebedorPix, setFormRecebedorPix] = useState(EMPRESA_RECEBEDORA_FIXA);
   const [formDataAtendimento, setFormDataAtendimento] = useState("");
   const [formObservacao, setFormObservacao] = useState("");
+  const [formComprovanteFile, setFormComprovanteFile] = useState<File | null>(null);
 
   // Details & uploads
   const [copiedId, setCopiedId] = useState(false);
@@ -410,6 +398,7 @@ export default function PagamentosRecebidosTab({
     setTableMissing(false);
     if (data) {
       const formatted: PagamentoRecebido[] = data.map((s: any) => {
+        const tipoPagador: TipoPagador = s.tipo_pagador === "fisica" ? "fisica" : "juridica";
         const relEmpresas = Array.isArray(s.pagamento_recebido_empresas)
           ? [...s.pagamento_recebido_empresas]
               .sort(
@@ -420,16 +409,29 @@ export default function PagamentosRecebidosTab({
               .filter(Boolean)
           : [];
         const primaryEmpresa = s.empresas_clientes?.nome ? [s.empresas_clientes.nome] : [];
-        const empresasList: string[] = Array.from(
-          new Set(relEmpresas.length > 0 ? [...primaryEmpresa, ...relEmpresas] : primaryEmpresa)
-        );
-        const pagadoraLabel = empresasList.length > 0 ? empresasList.join(", ") : "Desconhecida";
+        const empresasList: string[] =
+          tipoPagador === "fisica"
+            ? []
+            : Array.from(
+                new Set(relEmpresas.length > 0 ? [...primaryEmpresa, ...relEmpresas] : primaryEmpresa)
+              );
+
+        const pagadoraLabel =
+          tipoPagador === "fisica"
+            ? s.pagador_nome || "Pessoa Física"
+            : empresasList.length > 0
+            ? empresasList.join(", ")
+            : "Desconhecida";
 
         return {
           id: `#R${String(s.visual_id).padStart(4, "0")}`,
           db_id: s.id,
           created_at: s.created_at,
           empresaRecebedora: s.empresa_recebedora || EMPRESA_RECEBEDORA_FIXA,
+          tipoPagador,
+          pagadorNome: s.pagador_nome || undefined,
+          pagadorCpf: s.pagador_cpf || undefined,
+          formaPagamento: (s.forma_pagamento as FormaPagamento) || "pix",
           pagadora: pagadoraLabel,
           empresasList,
           qtdColaboradores: s.qtd_colaboradores || 0,
@@ -457,8 +459,6 @@ export default function PagamentosRecebidosTab({
           nota_fiscal_size: s.nota_fiscal_size,
           solicitado_por_nome: s.solicitado_por_nome,
           observacao: s.observacao,
-          chave_pix: s.chave_pix,
-          recebedor_pix: s.recebedor_pix || EMPRESA_RECEBEDORA_FIXA,
         };
       });
       setRecebimentos(formatted);
@@ -476,23 +476,29 @@ export default function PagamentosRecebidosTab({
       if (e?.nome) names.add(e.nome);
     });
     recebimentos.forEach((r) => {
-      if (r.empresasList.length > 0) {
-        r.empresasList.forEach((n) => {
-          if (n && n !== "Desconhecida") names.add(n);
-        });
-      } else if (r.pagadora && r.pagadora !== "Desconhecida") {
-        names.add(r.pagadora);
+      if (r.tipoPagador === "juridica") {
+        if (r.empresasList.length > 0) {
+          r.empresasList.forEach((n) => {
+            if (n && n !== "Desconhecida") names.add(n);
+          });
+        } else if (r.pagadora && r.pagadora !== "Desconhecida") {
+          names.add(r.pagadora);
+        }
       }
     });
     return Array.from(names).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [empresas, recebimentos]);
 
   const hasActiveFilter =
-    searchQuery.trim() !== "" || empresaFilter !== "all" || statusFilter !== "all";
+    searchQuery.trim() !== "" ||
+    empresaFilter !== "all" ||
+    formaFilter !== "all" ||
+    statusFilter !== "all";
 
   const clearFilters = useCallback(() => {
     setSearchQuery("");
     setEmpresaFilter("all");
+    setFormaFilter("all");
     setStatusFilter("all");
     setCurrentPage(1);
   }, []);
@@ -515,7 +521,13 @@ export default function PagamentosRecebidosTab({
         return false;
       }
 
-      if (empresaFilter !== "all") {
+      if (formaFilter !== "all" && r.formaPagamento !== formaFilter) {
+        return false;
+      }
+
+      if (empresaFilter === "__PF__") {
+        if (r.tipoPagador !== "fisica") return false;
+      } else if (empresaFilter !== "all") {
         const matchesEmp =
           r.empresasList.some((emp) => emp === empresaFilter) || r.pagadora === empresaFilter;
         if (!matchesEmp) return false;
@@ -525,19 +537,29 @@ export default function PagamentosRecebidosTab({
         const matchesId = normalize(r.id).includes(query);
         const matchesPagadora =
           normalize(r.pagadora).includes(query) ||
+          normalize(r.pagadorNome).includes(query) ||
+          normalize(r.pagadorCpf).includes(query) ||
           r.empresasList.some((emp) => normalize(emp).includes(query));
         const matchesColab = r.colaboradoresList.some((c) => normalize(c).includes(query));
-        const matchesLocal = normalize(r.cidade).includes(query) || normalize(r.estado).includes(query);
+        const matchesObs = normalize(r.observacao).includes(query);
+        const matchesForma = normalize(formatFormaPagamento(r.formaPagamento)).includes(query);
         const matchesData = normalize(r.data).includes(query) || normalize(r.data_atendimento).includes(query);
 
-        if (!matchesId && !matchesPagadora && !matchesColab && !matchesLocal && !matchesData) {
+        if (
+          !matchesId &&
+          !matchesPagadora &&
+          !matchesColab &&
+          !matchesObs &&
+          !matchesForma &&
+          !matchesData
+        ) {
           return false;
         }
       }
 
       return true;
     });
-  }, [recebimentos, statusFilter, empresaFilter, searchQuery]);
+  }, [recebimentos, statusFilter, formaFilter, empresaFilter, searchQuery]);
 
   // Pagination
   const totalPages = Math.max(1, Math.ceil(filteredRecebimentos.length / ITEMS_PER_PAGE));
@@ -592,16 +614,20 @@ export default function PagamentosRecebidosTab({
   }, []);
 
   const resetForm = useCallback(() => {
+    setFormTipoPagador("juridica");
+    setFormPagadorNome("");
+    setFormPagadorCpf("");
+    setFormFormaPagamento("pix");
+    setFormStatusFinanceiro("Recebido");
     setFormPagadoras([]);
     setFormColabs([]);
     setFormColabInput("");
     setFormValor("R$ 0,00");
-    setFormPix("");
-    setFormRecebedorPix(EMPRESA_RECEBEDORA_FIXA);
     setFormCidade("Natal");
     setFormEstado("RN");
     setFormDataAtendimento("");
     setFormObservacao("");
+    setFormComprovanteFile(null);
   }, []);
 
   const openNovoRecebimento = useCallback(() => {
@@ -645,20 +671,26 @@ export default function PagamentosRecebidosTab({
       if (!current) return;
 
       setSelectedId(id);
+      setFormTipoPagador(current.tipoPagador);
+      setFormPagadorNome(current.pagadorNome || (current.tipoPagador === "fisica" ? current.pagadora : ""));
+      setFormPagadorCpf(current.pagadorCpf || "");
+      setFormFormaPagamento(current.formaPagamento || "pix");
+      setFormStatusFinanceiro(current.statusFinanceiro === "Pendente" ? "Pendente" : "Recebido");
       setFormPagadoras(
-        current.empresasList.length > 0
-          ? current.empresasList
-          : current.pagadora && current.pagadora !== "Desconhecida"
-          ? [current.pagadora]
+        current.tipoPagador === "juridica"
+          ? current.empresasList.length > 0
+            ? current.empresasList
+            : current.pagadora && current.pagadora !== "Desconhecida"
+            ? [current.pagadora]
+            : []
           : []
       );
       setFormEstado(current.estado || "RN");
       setFormCidade(current.cidade || "Natal");
       setFormValor(brl(current.valor));
       setFormColabs(current.colaboradoresList);
-      setFormPix(current.chave_pix || "");
-      setFormRecebedorPix(current.recebedor_pix || EMPRESA_RECEBEDORA_FIXA);
       setFormObservacao(current.observacao || "");
+      setFormComprovanteFile(null);
 
       let formattedDate = "";
       if (current.data_atendimento) {
@@ -675,53 +707,109 @@ export default function PagamentosRecebidosTab({
     [recebimentos]
   );
 
+  const uploadComprovanteToStorage = async (dbId: string, file: File) => {
+    const safeName = file.name
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9._-]/g, "_");
+    const filePath = `recebidos/${dbId}/${Date.now()}_${safeName}`;
+    let finalFile = file;
+    if (file.type.startsWith("image/")) {
+      finalFile = (await imageCompression(file, {
+        maxSizeMB: 0.8,
+        maxWidthOrHeight: 1920,
+        useWebWorker: true,
+      })) as File;
+    } else if (file.type === "application/pdf" && file.size > 5 * 1024 * 1024) {
+      throw new Error("O arquivo PDF é maior que 5MB.");
+    }
+    const sizeKb = (finalFile.size / 1024).toFixed(0) + " KB";
+    const { error, data } = await supabase.storage
+      .from("comprovantes")
+      .upload(filePath, finalFile, { upsert: true });
+    if (error) throw error;
+    return { path: data.path, size: sizeKb };
+  };
+
+  const handleOpenComprovante = useCallback(async (path: string) => {
+    const { data, error } = await supabase.storage
+      .from("comprovantes")
+      .createSignedUrl(path, 300);
+    if (data?.signedUrl) {
+      window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+    } else {
+      alert("Erro ao abrir comprovante: " + (error?.message || "Arquivo não encontrado"));
+    }
+  }, []);
+
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
       if (isSubmitting) return;
 
-      const empresasDb = formPagadoras
-        .map((nome) => empresas.find((c) => c.nome === nome))
-        .filter((c): c is EmpresaOption => Boolean(c));
+      let finalEmpresaId: string | null = null;
+      let finalEmpresaIds: string[] = [];
 
-      if (empresasDb.length === 0) {
-        return alert("Adicione pelo menos uma empresa pagadora.");
+      if (formTipoPagador === "juridica") {
+        const empresasDb = formPagadoras
+          .map((nome) => empresas.find((c) => c.nome === nome))
+          .filter((c): c is EmpresaOption => Boolean(c));
+
+        if (empresasDb.length === 0) {
+          return alert("Adicione pelo menos uma empresa pagadora.");
+        }
+        finalEmpresaId = empresasDb[0].id;
+        finalEmpresaIds = Array.from(new Set(empresasDb.map((emp) => emp.id)));
+      } else {
+        if (!formPagadorNome.trim()) {
+          return alert("Informe o nome da Pessoa Física pagadora.");
+        }
       }
 
       const valorNumerico = parseFloat(formValor.replace(/[^\d,]/g, "").replace(",", ".")) || 0;
       if (valorNumerico <= 0) {
-        return alert("Por favor, informe o valor a receber.");
+        return alert("Por favor, informe o valor recebido.");
       }
 
       const finalColabs = [...formColabs];
       if (formColabInput.trim()) finalColabs.push(formColabInput.trim());
-      if (finalColabs.length === 0) {
-        return alert("Por favor, adicione pelo menos um colaborador.");
-      }
 
       setIsSubmitting(true);
       try {
-        const finalEmpresaId = empresasDb[0].id;
-        const finalEmpresaIds = Array.from(new Set(empresasDb.map((e) => e.id)));
         const finalEstado = formEstado && formEstado !== "Selecione" ? formEstado : "RN";
         const finalCidade = formCidade.trim() || "Natal";
+        const statusIpaValue = formStatusFinanceiro === "Recebido" ? "Concluído" : "Enviado";
 
         if (rightPanel === "editar" && selectedId) {
           const current = recebimentos.find((r) => r.id === selectedId);
           if (current) {
+            let compUrl = current.comprovante_url || null;
+            let compSize = current.comprovante_size || null;
+            if (formComprovanteFile) {
+              const up = await uploadComprovanteToStorage(current.db_id, formComprovanteFile);
+              compUrl = up.path;
+              compSize = up.size;
+            }
+
             const { error: updErr } = await supabase
               .from("pagamentos_recebidos")
               .update({
                 empresa_recebedora: EMPRESA_RECEBEDORA_FIXA,
+                tipo_pagador: formTipoPagador,
                 empresa_pagadora_id: finalEmpresaId,
+                pagador_nome: formTipoPagador === "fisica" ? formPagadorNome.trim() : null,
+                pagador_cpf: formTipoPagador === "fisica" ? formPagadorCpf.trim() || null : null,
+                forma_pagamento: formFormaPagamento,
                 estado: finalEstado,
                 cidade: finalCidade,
                 qtd_colaboradores: finalColabs.length,
                 valor: valorNumerico,
+                status_financeiro: formStatusFinanceiro,
+                status_ipa: statusIpaValue,
                 data_atendimento: formDataAtendimento || null,
-                observacao: formObservacao || null,
-                chave_pix: formPix || null,
-                recebedor_pix: formRecebedorPix || EMPRESA_RECEBEDORA_FIXA,
+                observacao: formObservacao.trim() || null,
+                comprovante_url: compUrl,
+                comprovante_size: compSize,
                 urgencia: calcularUrgenciaPorData(formDataAtendimento),
                 updated_at: new Date().toISOString(),
               })
@@ -734,41 +822,47 @@ export default function PagamentosRecebidosTab({
               .delete()
               .eq("pagamento_recebido_id", current.db_id);
 
-            await supabase.from("pagamento_recebido_empresas").insert(
-              finalEmpresaIds.map((empId) => ({
-                pagamento_recebido_id: current.db_id,
-                empresa_cliente_id: empId,
-              }))
-            );
+            if (finalEmpresaIds.length > 0) {
+              await supabase.from("pagamento_recebido_empresas").insert(
+                finalEmpresaIds.map((empId) => ({
+                  pagamento_recebido_id: current.db_id,
+                  empresa_cliente_id: empId,
+                }))
+              );
+            }
 
             await supabase
               .from("colaboradores_pagamento_recebido")
               .delete()
               .eq("pagamento_recebido_id", current.db_id);
 
-            await supabase.from("colaboradores_pagamento_recebido").insert(
-              finalColabs.map((nome) => ({
-                pagamento_recebido_id: current.db_id,
-                nome,
-              }))
-            );
+            if (finalColabs.length > 0) {
+              await supabase.from("colaboradores_pagamento_recebido").insert(
+                finalColabs.map((nome) => ({
+                  pagamento_recebido_id: current.db_id,
+                  nome,
+                }))
+              );
+            }
           }
         } else {
           const { data: novoRec, error: insErr } = await supabase
             .from("pagamentos_recebidos")
             .insert({
               empresa_recebedora: EMPRESA_RECEBEDORA_FIXA,
+              tipo_pagador: formTipoPagador,
               empresa_pagadora_id: finalEmpresaId,
+              pagador_nome: formTipoPagador === "fisica" ? formPagadorNome.trim() : null,
+              pagador_cpf: formTipoPagador === "fisica" ? formPagadorCpf.trim() || null : null,
+              forma_pagamento: formFormaPagamento,
               estado: finalEstado,
               cidade: finalCidade,
               qtd_colaboradores: finalColabs.length,
               valor: valorNumerico,
-              status_ipa: "Enviado",
-              status_financeiro: "Pendente",
+              status_ipa: statusIpaValue,
+              status_financeiro: formStatusFinanceiro,
               data_atendimento: formDataAtendimento || null,
-              observacao: formObservacao || null,
-              chave_pix: formPix || null,
-              recebedor_pix: formRecebedorPix || EMPRESA_RECEBEDORA_FIXA,
+              observacao: formObservacao.trim() || null,
               solicitado_por_nome: userName,
               created_by: session?.user?.id || null,
               urgencia: calcularUrgenciaPorData(formDataAtendimento),
@@ -778,37 +872,74 @@ export default function PagamentosRecebidosTab({
 
           if (insErr) throw insErr;
 
-          await supabase.from("pagamento_recebido_empresas").insert(
-            finalEmpresaIds.map((empId) => ({
-              pagamento_recebido_id: novoRec.id,
-              empresa_cliente_id: empId,
-            }))
-          );
+          if (formComprovanteFile && novoRec?.id) {
+            try {
+              const up = await uploadComprovanteToStorage(novoRec.id, formComprovanteFile);
+              const { error: compUpdErr } = await supabase
+                .from("pagamentos_recebidos")
+                .update({ comprovante_url: up.path, comprovante_size: up.size })
+                .eq("id", novoRec.id);
+              if (compUpdErr) throw compUpdErr;
+            } catch (upErr: any) {
+              alert(
+                "Recebimento salvo, mas não foi possível enviar o comprovante ao Storage: " +
+                  (upErr?.message || "Erro desconhecido")
+              );
+            }
+          }
 
-          await supabase.from("colaboradores_pagamento_recebido").insert(
-            finalColabs.map((nome) => ({
-              pagamento_recebido_id: novoRec.id,
-              nome,
-            }))
-          );
+          if (finalEmpresaIds.length > 0) {
+            await supabase.from("pagamento_recebido_empresas").insert(
+              finalEmpresaIds.map((empId) => ({
+                pagamento_recebido_id: novoRec.id,
+                empresa_cliente_id: empId,
+              }))
+            );
+          }
+
+          if (finalColabs.length > 0) {
+            await supabase.from("colaboradores_pagamento_recebido").insert(
+              finalColabs.map((nome) => ({
+                pagamento_recebido_id: novoRec.id,
+                nome,
+              }))
+            );
+          }
         }
 
         await fetchRecebimentos();
         alert(
           rightPanel === "editar"
             ? "Recebimento atualizado com sucesso!"
-            : "Recebimento lançado e enviado ao Financeiro!"
+            : "Recebimento informado ao Financeiro com sucesso!"
         );
         closePanel();
       } catch (err: any) {
-        alert("Erro ao salvar recebimento: " + (err.message || "Verifique o SQL no Supabase."));
+        const msg = err.message || "";
+        if (
+          msg.includes("tipo_pagador") ||
+          msg.includes("forma_pagamento") ||
+          msg.includes("pagador_nome") ||
+          msg.includes("empresa_pagadora_id")
+        ) {
+          alert(
+            "Execute o script INSTALL_SUPABASE_11_RECEBIMENTOS_PF.sql no SQL Editor do Supabase para habilitar Pessoa Física e Forma de Pagamento."
+          );
+        } else {
+          alert("Erro ao salvar recebimento: " + msg);
+        }
       } finally {
         setIsSubmitting(false);
       }
     },
     [
       isSubmitting,
+      formTipoPagador,
       formPagadoras,
+      formPagadorNome,
+      formPagadorCpf,
+      formFormaPagamento,
+      formStatusFinanceiro,
       empresas,
       formValor,
       formColabs,
@@ -817,8 +948,7 @@ export default function PagamentosRecebidosTab({
       formCidade,
       formDataAtendimento,
       formObservacao,
-      formPix,
-      formRecebedorPix,
+      formComprovanteFile,
       rightPanel,
       selectedId,
       recebimentos,
@@ -835,7 +965,7 @@ export default function PagamentosRecebidosTab({
     if (!current) return;
 
     const novoStatusFin = current.statusFinanceiro === "Recebido" ? "Pendente" : "Recebido";
-    const novoStatusIPA = novoStatusFin === "Recebido" ? "Aguardando NF" : "Enviado";
+    const novoStatusIPA = novoStatusFin === "Recebido" ? "Concluído" : "Enviado";
 
     setRecebimentos((prev) =>
       prev.map((r) =>
@@ -866,11 +996,11 @@ export default function PagamentosRecebidosTab({
     if (!current) return;
 
     const updateData: any = {};
-    if (uploadedFile !== current.comprovante_url) {
+    if (uploadedFile !== (current.comprovante_url || null)) {
       updateData.comprovante_url = uploadedFile;
       updateData.comprovante_size = uploadedFileSize;
     }
-    if (uploadedNF !== current.nota_fiscal_url) {
+    if (uploadedNF !== (current.nota_fiscal_url || null)) {
       updateData.nota_fiscal_url = uploadedNF;
       updateData.nota_fiscal_size = uploadedNFSize;
       if (uploadedNF) updateData.status_ipa = "Concluído";
@@ -906,9 +1036,6 @@ export default function PagamentosRecebidosTab({
     if (!itemParaExcluir) return;
     if (userRole !== "ipa") {
       return alert("Apenas usuários com perfil IPA podem excluir lançamentos.");
-    }
-    if (itemParaExcluir.statusFinanceiro === "Recebido") {
-      return alert("Este recebimento já foi confirmado e não pode ser excluído.");
     }
 
     setIsSubmittingDelete(true);
@@ -978,7 +1105,7 @@ export default function PagamentosRecebidosTab({
     <>
       <div className="h-12 sm:h-14 px-3.5 sm:px-5 flex items-center justify-between border-b border-[#1a1a1a] shrink-0">
         <h2 className="text-[12px] sm:text-[13px] font-semibold text-[#ddd]">
-          {rightPanel === "editar" ? "EDITAR RECEBIMENTO" : "NOVO RECEBIMENTO (ECOCLINIC)"}
+          {rightPanel === "editar" ? "EDITAR RECEBIMENTO" : "INFORMAR RECEBIMENTO (ECOCLINIC)"}
         </h2>
         <button
           onClick={closePanel}
@@ -989,7 +1116,7 @@ export default function PagamentosRecebidosTab({
       </div>
       <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto no-scrollbar flex flex-col">
         <div className="p-3.5 sm:p-5 space-y-3 sm:space-y-4 flex-1">
-          {/* Empresa Recebedora Fixa (ECOCLINIC) */}
+          {/* Empresa Recebedora Fixa */}
           <div className="space-y-1">
             <div className="flex items-center justify-between">
               <label className="text-[11px] font-semibold text-[#999]">Empresa Recebedora</label>
@@ -1001,6 +1128,270 @@ export default function PagamentosRecebidosTab({
               <ArrowDownLeft size={14} className="text-[#34D399] shrink-0" />
               <span>{EMPRESA_RECEBEDORA_FIXA}</span>
             </div>
+          </div>
+
+          {/* Tipo de Pagador: Pessoa Jurídica ou Pessoa Física */}
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-semibold text-[#999]">Tipo de Pagador</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setFormTipoPagador("juridica")}
+                className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                  formTipoPagador === "juridica"
+                    ? "bg-[#3B82F6]/15 border-[#3B82F6] text-[#60A5FA]"
+                    : "bg-[#080808] border-[#1a1a1a] text-[#666] hover:text-[#ccc]"
+                }`}
+              >
+                <Building2 size={13} />
+                <span>Pessoa Jurídica</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormTipoPagador("fisica")}
+                className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                  formTipoPagador === "fisica"
+                    ? "bg-[#3B82F6]/15 border-[#3B82F6] text-[#60A5FA]"
+                    : "bg-[#080808] border-[#1a1a1a] text-[#666] hover:text-[#ccc]"
+                }`}
+              >
+                <User size={13} />
+                <span>Pessoa Física</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Pagador: Empresa(s) ou Pessoa Física */}
+          {formTipoPagador === "juridica" ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-semibold text-[#999]">Empresa Pagadora</label>
+                {formPagadoras.length > 0 && (
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#3B82F6]/10 border border-[#3B82F6]/25 text-[#3B82F6]">
+                    {formPagadoras.length} {formPagadoras.length === 1 ? "empresa" : "empresas"}
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) addPagadora(e.target.value);
+                    }}
+                    className="w-full appearance-none bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] outline-none transition-colors cursor-pointer"
+                  >
+                    <option value="">
+                      {formPagadoras.length === 0
+                        ? "Selecione a empresa pagadora..."
+                        : "+ Adicionar outra empresa pagadora..."}
+                    </option>
+                    {empresas
+                      .filter((c) => !formPagadoras.includes(c.nome))
+                      .map((c) => (
+                        <option key={c.id} value={c.nome}>
+                          {c.nome}
+                        </option>
+                      ))}
+                  </select>
+                  <ChevronDown
+                    size={13}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#444] pointer-events-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCadastroEmpresa(true)}
+                  title="Cadastrar nova Empresa Pagadora"
+                  className="w-9 h-9 bg-[#111] border border-[#1a1a1a] hover:border-[#333] text-[#666] hover:text-white rounded-lg flex items-center justify-center transition-colors shrink-0"
+                >
+                  <Plus size={15} />
+                </button>
+              </div>
+              {formPagadoras.length > 0 && (
+                <div className="space-y-1">
+                  {formPagadoras.map((nome) => (
+                    <div
+                      key={nome}
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#080808] border border-[#1a1a1a] text-[11px] text-[#ccc]"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Building2 size={12} className="text-[#3B82F6] shrink-0" />
+                        <span className="truncate">{nome}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removePagadora(nome)}
+                        title="Remover empresa"
+                        className="text-[#555] hover:text-[#EF4444] transition-colors shrink-0 cursor-pointer"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-[#999]">
+                  Nome Completo (Pessoa Física)
+                </label>
+                <input
+                  type="text"
+                  value={formPagadorNome}
+                  onChange={(e) => setFormPagadorNome(e.target.value)}
+                  placeholder="Ex: João da Silva"
+                  className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-[#999]">CPF (opcional)</label>
+                <input
+                  type="text"
+                  value={formPagadorCpf}
+                  onChange={(e) => setFormPagadorCpf(e.target.value)}
+                  placeholder="000.000.000-00"
+                  maxLength={14}
+                  className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Tipo de Pagamento: PIX / Crédito / Débito / Dinheiro */}
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-semibold text-[#999]">Tipo de Pagamento</label>
+            <div className="grid grid-cols-2 gap-2">
+              {FORMAS_PAGAMENTO.map((fp) => {
+                const isSelected = formFormaPagamento === fp.id;
+                const Icon =
+                  fp.id === "pix" ? QrCode : fp.id === "dinheiro" ? Banknote : CreditCard;
+                return (
+                  <button
+                    key={fp.id}
+                    type="button"
+                    onClick={() => setFormFormaPagamento(fp.id)}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-[#10B981]/15 border-[#10B981] text-[#34D399]"
+                        : "bg-[#080808] border-[#1a1a1a] text-[#666] hover:text-[#ccc]"
+                    }`}
+                  >
+                    <Icon size={13} />
+                    <span>{fp.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Valor + Status */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-[#999]">Valor Recebido</label>
+              <input
+                type="text"
+                value={formValor}
+                onChange={(e) => setFormValor(e.target.value)}
+                placeholder="R$ 0,00"
+                className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-[#999]">Situação</label>
+              <div className="relative">
+                <select
+                  value={formStatusFinanceiro}
+                  onChange={(e) =>
+                    setFormStatusFinanceiro(e.target.value as "Recebido" | "Pendente")
+                  }
+                  className="w-full appearance-none bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] outline-none cursor-pointer"
+                >
+                  <option value="Recebido">Recebido</option>
+                  <option value="Pendente">Pendente</option>
+                </select>
+                <ChevronDown
+                  size={13}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#444] pointer-events-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Data Atendimento */}
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-[#999]">Data do Atendimento / Recebimento</label>
+            <input
+              type="date"
+              value={formDataAtendimento}
+              onChange={(e) => setFormDataAtendimento(e.target.value)}
+              className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] outline-none transition-colors [color-scheme:dark]"
+              required
+            />
+          </div>
+
+          {/* Serviço / Observação (Destaque) */}
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-[#999]">
+              Serviço Realizado / Observação
+            </label>
+            <textarea
+              value={formObservacao}
+              onChange={(e) => setFormObservacao(e.target.value)}
+              placeholder="Descreva o serviço prestado (ex: ASO Admissional, Audiometria, Exame Clínico...)"
+              rows={3}
+              className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors resize-none"
+            />
+          </div>
+
+          {/* Funcionários / Colaboradores (Opcional) */}
+          <div className="space-y-2">
+            <label className="text-[11px] font-semibold text-[#999]">
+              Funcionários / Pacientes <span className="text-[#555] font-normal">(opcional)</span>
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={formColabInput}
+                onChange={(e) => setFormColabInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addColab();
+                  }
+                }}
+                placeholder="Nome do funcionário ou paciente"
+                className="flex-1 bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
+              />
+              <button
+                type="button"
+                onClick={addColab}
+                className="w-9 h-9 bg-[#111] border border-[#1a1a1a] hover:border-[#333] text-[#666] hover:text-white rounded-lg flex items-center justify-center transition-colors shrink-0"
+              >
+                <Plus size={15} />
+              </button>
+            </div>
+            {formColabs.length > 0 && (
+              <div className="space-y-1">
+                {formColabs.map((nome, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#080808] border border-[#1a1a1a] text-[11px] text-[#777]"
+                  >
+                    <span>{nome}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeColab(i)}
+                      className="text-[#444] hover:text-[#999] transition-colors"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Estado / Cidade */}
@@ -1040,187 +1431,61 @@ export default function PagamentosRecebidosTab({
             </div>
           </div>
 
-          {/* Data Atendimento */}
+          {/* Comprovante no Supabase Storage */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-[11px] font-semibold text-[#999]">Data do Atendimento</label>
-              {formDataAtendimento && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] text-[#777]">Urgência:</span>
-                  <UrgenciaBadge urgencia={calcularUrgenciaPorData(formDataAtendimento)} showLabel />
+            <label className="text-[11px] font-semibold text-[#999]">
+              Comprovante <span className="text-[#555] font-normal">(salvo no Storage · opcional)</span>
+            </label>
+            {rightPanel === "editar" && selectedReq?.comprovante_url && !formComprovanteFile && (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#10B981]/5 border border-[#10B981]/20">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileText size={13} className="text-[#34D399] shrink-0" />
+                  <span className="text-[11px] text-[#34D399] truncate">
+                    {selectedReq.comprovante_url.split("/").pop()}
+                    {selectedReq.comprovante_size && (
+                      <span className="text-[#777] ml-1">({selectedReq.comprovante_size})</span>
+                    )}
+                  </span>
                 </div>
-              )}
-            </div>
-            <input
-              type="date"
-              value={formDataAtendimento}
-              onChange={(e) => setFormDataAtendimento(e.target.value)}
-              className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] outline-none transition-colors [color-scheme:dark]"
-              required
-            />
-          </div>
-
-          {/* Empresas Pagadoras (Múltiplas) */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-[11px] font-semibold text-[#999]">Empresa Pagadora</label>
-              {formPagadoras.length > 0 && (
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#3B82F6]/10 border border-[#3B82F6]/25 text-[#3B82F6]">
-                  {formPagadoras.length} {formPagadoras.length === 1 ? "empresa" : "empresas"}
-                </span>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <select
-                  value=""
-                  onChange={(e) => {
-                    if (e.target.value) addPagadora(e.target.value);
-                  }}
-                  className="w-full appearance-none bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] outline-none transition-colors cursor-pointer"
+                <button
+                  type="button"
+                  onClick={() => handleOpenComprovante(selectedReq.comprovante_url!)}
+                  className="text-[10px] font-semibold text-[#3B82F6] hover:underline shrink-0 cursor-pointer"
                 >
-                  <option value="">
-                    {formPagadoras.length === 0
-                      ? "Selecione a empresa pagadora..."
-                      : "+ Adicionar outra empresa pagadora..."}
-                  </option>
-                  {empresas
-                    .filter((c) => !formPagadoras.includes(c.nome))
-                    .map((c) => (
-                      <option key={c.id} value={c.nome}>
-                        {c.nome}
-                      </option>
-                    ))}
-                </select>
-                <ChevronDown
-                  size={13}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#444] pointer-events-none"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowCadastroEmpresa(true)}
-                title="Cadastrar nova Empresa Pagadora"
-                className="w-9 h-9 bg-[#111] border border-[#1a1a1a] hover:border-[#333] text-[#666] hover:text-white rounded-lg flex items-center justify-center transition-colors shrink-0"
-              >
-                <Plus size={15} />
-              </button>
-            </div>
-            {formPagadoras.length > 0 && (
-              <div className="space-y-1">
-                {formPagadoras.map((nome) => (
-                  <div
-                    key={nome}
-                    className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#080808] border border-[#1a1a1a] text-[11px] text-[#ccc]"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Building2 size={12} className="text-[#3B82F6] shrink-0" />
-                      <span className="truncate">{nome}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removePagadora(nome)}
-                      title="Remover empresa"
-                      className="text-[#555] hover:text-[#EF4444] transition-colors shrink-0 cursor-pointer"
-                    >
-                      <X size={12} />
-                    </button>
-                  </div>
-                ))}
+                  Abrir
+                </button>
               </div>
             )}
-          </div>
-
-          {/* Colaboradores */}
-          <div className="space-y-2">
-            <label className="text-[11px] font-semibold text-[#999]">Colaboradores / Funcionários</label>
-            <div className="flex gap-2">
+            <label className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-dashed border-[#222] hover:border-[#3B82F6]/50 bg-[#080808] cursor-pointer transition-colors">
               <input
-                type="text"
-                value={formColabInput}
-                onChange={(e) => setFormColabInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
+                type="file"
+                className="hidden"
+                accept=".pdf,.jpg,.jpeg,.png,.webp,image/*"
+                onChange={(e) => setFormComprovanteFile(e.target.files?.[0] || null)}
+              />
+              <div className="flex items-center gap-2 min-w-0">
+                <UploadCloud size={15} className="text-[#555] shrink-0" />
+                <span className="text-[11px] text-[#888] truncate">
+                  {formComprovanteFile
+                    ? formComprovanteFile.name
+                    : rightPanel === "editar" && selectedReq?.comprovante_url
+                    ? "Clique para substituir o comprovante (PDF/JPG/PNG)"
+                    : "Anexar comprovante (PDF, JPG ou PNG)"}
+                </span>
+              </div>
+              {formComprovanteFile && (
+                <button
+                  type="button"
+                  onClick={(e) => {
                     e.preventDefault();
-                    addColab();
-                  }
-                }}
-                placeholder="Nome do funcionário"
-                className="flex-1 bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
-              />
-              <button
-                type="button"
-                onClick={addColab}
-                className="w-9 h-9 bg-[#111] border border-[#1a1a1a] hover:border-[#333] text-[#666] hover:text-white rounded-lg flex items-center justify-center transition-colors shrink-0"
-              >
-                <Plus size={15} />
-              </button>
-            </div>
-            <div className="space-y-1">
-              {formColabs.map((nome, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#080808] border border-[#1a1a1a] text-[11px] text-[#777]"
+                    setFormComprovanteFile(null);
+                  }}
+                  className="text-[#555] hover:text-red-400 cursor-pointer"
                 >
-                  <span>{nome}</span>
-                  <button
-                    type="button"
-                    onClick={() => removeColab(i)}
-                    className="text-[#444] hover:text-[#999] transition-colors"
-                  >
-                    <X size={12} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Valor */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-[#999]">Valor total a receber</label>
-            <input
-              type="text"
-              value={formValor}
-              onChange={(e) => setFormValor(e.target.value)}
-              placeholder="R$ 0,00"
-              className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
-            />
-          </div>
-
-          {/* PIX da ECOCLINIC (Opcional) */}
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-[#999]">Chave PIX (ECOCLINIC)</label>
-              <input
-                type="text"
-                value={formPix}
-                onChange={(e) => setFormPix(e.target.value)}
-                placeholder="CNPJ, E-mail, Telefone ou Aleatória (opcional)"
-                className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-[#999]">Recebedor do PIX</label>
-              <input
-                type="text"
-                value={formRecebedorPix}
-                onChange={(e) => setFormRecebedorPix(e.target.value)}
-                placeholder={EMPRESA_RECEBEDORA_FIXA}
-                className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
-              />
-            </div>
-          </div>
-
-          {/* Observação */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-[#999]">Observação</label>
-            <textarea
-              value={formObservacao}
-              onChange={(e) => setFormObservacao(e.target.value)}
-              placeholder="Adicione observações sobre o atendimento ou faturamento..."
-              rows={3}
-              className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors resize-none"
-            />
+                  <X size={13} />
+                </button>
+              )}
+            </label>
           </div>
         </div>
 
@@ -1235,7 +1500,7 @@ export default function PagamentosRecebidosTab({
               ? "Salvando..."
               : rightPanel === "editar"
               ? "Salvar Edição"
-              : "Enviar para Financeiro"}
+              : "Informar Recebimento ao Financeiro"}
             {!isSubmitting && <ArrowRight size={14} />}
           </button>
         </div>
@@ -1246,10 +1511,7 @@ export default function PagamentosRecebidosTab({
   const renderDetalhesPanel = () => {
     if (!selectedReq) return null;
     const isRecebido = selectedReq.statusFinanceiro === "Recebido";
-    const canConfirmFinance = userRole === "financeiro";
-    const canUploadNF =
-      userRole === "ipa" &&
-      (selectedReq.statusIPA === "Aguardando NF" || selectedReq.statusIPA === "Concluído");
+    const canUploadComprovante = userRole === "ipa" || userRole === "financeiro";
 
     return (
       <>
@@ -1295,13 +1557,23 @@ export default function PagamentosRecebidosTab({
                   </span>
                 }
               />
-              {selectedReq.chave_pix && (
-                <MetaRow icon={<DollarSign size={14} />} label="Chave PIX" value={selectedReq.chave_pix} />
-              )}
-              {selectedReq.recebedor_pix && (
-                <MetaRow icon={<Users size={14} />} label="Recebedor PIX" value={selectedReq.recebedor_pix} />
-              )}
-              {selectedReq.empresasList.length > 1 ? (
+              <MetaRow
+                icon={selectedReq.tipoPagador === "fisica" ? <User size={14} /> : <Building2 size={14} />}
+                label="Tipo"
+                value={selectedReq.tipoPagador === "fisica" ? "Pessoa Física" : "Pessoa Jurídica"}
+              />
+              {selectedReq.tipoPagador === "fisica" ? (
+                <>
+                  <MetaRow
+                    icon={<User size={14} />}
+                    label="Pagador (PF)"
+                    value={selectedReq.pagadorNome || selectedReq.pagadora}
+                  />
+                  {selectedReq.pagadorCpf && (
+                    <MetaRow icon={<FileText size={14} />} label="CPF" value={selectedReq.pagadorCpf} />
+                  )}
+                </>
+              ) : selectedReq.empresasList.length > 1 ? (
                 <>
                   <MetaRow
                     icon={<Building2 size={14} />}
@@ -1326,6 +1598,12 @@ export default function PagamentosRecebidosTab({
                   value={selectedReq.pagadora}
                 />
               )}
+              <MetaRow
+                icon={<CreditCard size={14} />}
+                label="Forma de Pagamento"
+                value={<FormaPagamentoBadge forma={selectedReq.formaPagamento} />}
+              />
+              <MetaRow icon={<DollarSign size={14} />} label="Valor" value={brl(selectedReq.valor)} />
               {(selectedReq.cidade || selectedReq.estado) && (
                 <MetaRow
                   icon={<MapPin size={14} />}
@@ -1335,32 +1613,7 @@ export default function PagamentosRecebidosTab({
                   }${selectedReq.estado}`}
                 />
               )}
-              {selectedReq.statusFinanceiro !== "Recebido" &&
-                selectedReq.statusFinanceiro !== "Cancelado" && (
-                  <MetaRow
-                    icon={
-                      <AlertTriangle
-                        size={14}
-                        className={
-                          selectedReq.urgencia === "urgente"
-                            ? "text-[#EF4444]"
-                            : selectedReq.urgencia === "media"
-                            ? "text-[#F59E0B]"
-                            : "text-[#10B981]"
-                        }
-                      />
-                    }
-                    label="Urgência"
-                    value={
-                      <UrgenciaBadge
-                        urgencia={selectedReq.urgencia}
-                        statusFinanceiro={selectedReq.statusFinanceiro}
-                        showLabel
-                      />
-                    }
-                  />
-                )}
-              <MetaRow icon={<Calendar size={14} />} label="Lançado em" value={selectedReq.data} />
+              <MetaRow icon={<Calendar size={14} />} label="Informado em" value={selectedReq.data} />
               {selectedReq.data_atendimento && (
                 <MetaRow
                   icon={<Calendar size={14} />}
@@ -1368,31 +1621,32 @@ export default function PagamentosRecebidosTab({
                   value={selectedReq.data_atendimento}
                 />
               )}
-              <MetaRow
-                icon={<Users size={14} />}
-                label="Funcionários"
-                value={String(selectedReq.qtdColaboradores)}
-              />
               {selectedReq.colaboradoresList.length > 0 && (
-                <div className="pl-6 pt-1 flex flex-col gap-1">
-                  {selectedReq.colaboradoresList.map((colab, i) => (
-                    <span
-                      key={i}
-                      className="text-[11px] text-[#666] before:content-['-'] before:mr-1.5"
-                    >
-                      {colab}
-                    </span>
-                  ))}
-                </div>
+                <>
+                  <MetaRow
+                    icon={<Users size={14} />}
+                    label="Funcionários"
+                    value={String(selectedReq.colaboradoresList.length)}
+                  />
+                  <div className="pl-6 pt-1 flex flex-col gap-1">
+                    {selectedReq.colaboradoresList.map((colab, i) => (
+                      <span
+                        key={i}
+                        className="text-[11px] text-[#666] before:content-['-'] before:mr-1.5"
+                      >
+                        {colab}
+                      </span>
+                    ))}
+                  </div>
+                </>
               )}
               {selectedReq.solicitado_por_nome && (
                 <MetaRow
                   icon={<Users size={14} />}
-                  label="Lançado por"
+                  label="Informado por"
                   value={selectedReq.solicitado_por_nome}
                 />
               )}
-              <MetaRow icon={<DollarSign size={14} />} label="Valor" value={brl(selectedReq.valor)} />
 
               {selectedReq.observacao && (
                 <div className="pt-2 flex flex-col gap-1">
@@ -1400,37 +1654,32 @@ export default function PagamentosRecebidosTab({
                     <span className="text-[#444] shrink-0">
                       <FileText size={14} />
                     </span>
-                    <span className="text-[#555] w-24 sm:w-28 shrink-0">Observação</span>
+                    <span className="text-[#555] shrink-0">Serviço / Observação</span>
                   </div>
-                  <p className="text-[#ccc] text-[10px] sm:text-[11px] font-medium leading-relaxed whitespace-pre-wrap ml-[24px] sm:ml-[26px]">
+                  <p className="text-[#ddd] text-[11px] font-medium leading-relaxed whitespace-pre-wrap ml-[24px] bg-[#080808] border border-[#1a1a1a] rounded-lg p-2.5">
                     {selectedReq.observacao}
                   </p>
                 </div>
               )}
 
               {/* Ações rápidas IPA */}
-              {userRole === "ipa" && selectedReq.statusFinanceiro === "Pendente" && (
-                <div className="pt-2">
+              {userRole === "ipa" && (
+                <div className="pt-2 space-y-2">
                   <button
                     type="button"
                     onClick={() => handleEdit(selectedReq.id)}
                     className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[#141414] hover:bg-[#1a1a1a] text-[#ccc] hover:text-white border border-[#222] hover:border-[#3B82F6]/50 text-[11px] font-medium transition-all cursor-pointer"
                   >
                     <Pencil size={12} className="text-[#3B82F6]" />
-                    Editar dados do recebimento
+                    Editar lançamento
                   </button>
-                </div>
-              )}
-
-              {userRole === "ipa" && selectedReq.statusFinanceiro !== "Recebido" && (
-                <div className="pt-1">
                   <button
                     type="button"
                     onClick={() => setItemParaExcluir(selectedReq)}
                     className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/20 hover:border-red-500/40 text-[11px] font-medium transition-all cursor-pointer"
                   >
                     <Trash2 size={12} className="text-red-400" />
-                    Excluir recebimento
+                    Excluir lançamento
                   </button>
                 </div>
               )}
@@ -1438,12 +1687,25 @@ export default function PagamentosRecebidosTab({
 
             <div className="h-px bg-[#1a1a1a]" />
 
-            {/* Confirmação Financeiro */}
-            {canConfirmFinance ? (
-              <div className="space-y-4">
-                <h3 className="text-[12px] font-semibold text-[#ddd]">Recebimento</h3>
+            {/* Status & Comprovante */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-[12px] font-semibold text-[#ddd]">Situação do Recebimento</h3>
+                <StatusPill
+                  label={selectedReq.statusFinanceiro}
+                  variant={
+                    selectedReq.statusFinanceiro === "Recebido"
+                      ? "emerald"
+                      : selectedReq.statusFinanceiro === "Cancelado"
+                      ? "red"
+                      : "default"
+                  }
+                />
+              </div>
+
+              {(userRole === "financeiro" || userRole === "ipa") && (
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-[#666]">Confirmar recebimento</span>
+                  <span className="text-[11px] text-[#666]">Marcar como Recebido</span>
                   <button
                     type="button"
                     onClick={toggleRecebimento}
@@ -1458,57 +1720,76 @@ export default function PagamentosRecebidosTab({
                     />
                   </button>
                 </div>
+              )}
 
-                {/* Upload Comprovante */}
+              {/* Comprovante (Supabase Storage) */}
+              {canUploadComprovante && (
                 <div className="space-y-1.5">
-                  <span className="text-[11px] text-[#666]">Comprovante de Recebimento</span>
-                  <label className="flex flex-col items-center justify-center p-6 rounded-xl border border-dashed border-[#1a1a1a] hover:border-[#3B82F6]/40 bg-[#080808] cursor-pointer transition-colors group">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-[#666]">Comprovante (Supabase Storage)</span>
+                    {uploadedFile && uploadedFile !== "Enviando..." && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!confirm("Remover o comprovante deste recebimento?")) return;
+                          try {
+                            await supabase.storage.from("comprovantes").remove([uploadedFile]);
+                            const { error } = await supabase
+                              .from("pagamentos_recebidos")
+                              .update({ comprovante_url: null, comprovante_size: null })
+                              .eq("id", selectedReq.db_id);
+                            if (error) throw error;
+                            setUploadedFile(null);
+                            setUploadedFileSize(null);
+                            await fetchRecebimentos();
+                          } catch (err: any) {
+                            alert("Erro ao remover comprovante: " + err.message);
+                          }
+                        }}
+                        className="text-[10px] text-[#666] hover:text-red-400 transition-colors cursor-pointer"
+                      >
+                        Remover
+                      </button>
+                    )}
+                  </div>
+                  <label className="flex flex-col items-center justify-center p-5 rounded-xl border border-dashed border-[#1a1a1a] hover:border-[#3B82F6]/40 bg-[#080808] cursor-pointer transition-colors group">
                     <input
                       type="file"
                       className="hidden"
-                      accept=".pdf,.jpg,.jpeg,.png"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,image/*"
                       onChange={async (e) => {
                         const f = e.target.files?.[0];
                         if (!f) return;
                         try {
                           setUploadedFile("Enviando...");
-                          const fileExt = f.name.split(".").pop();
-                          const filePath = `recebidos/${selectedReq.db_id}/${Math.random()}.${fileExt}`;
-                          let finalFile = f;
-                          if (f.type.startsWith("image/")) {
-                            finalFile = (await imageCompression(f, {
-                              maxSizeMB: 0.5,
-                              maxWidthOrHeight: 1920,
-                              useWebWorker: true,
-                            })) as File;
-                          } else if (f.type === "application/pdf" && f.size > 2 * 1024 * 1024) {
-                            alert("O arquivo PDF é maior que 2MB.");
-                            setUploadedFile(null);
-                            setUploadedFileSize(null);
-                            return;
-                          }
-                          const sizeKb = (finalFile.size / 1024).toFixed(0) + " KB";
-                          const { error, data } = await supabase.storage
-                            .from("comprovantes")
-                            .upload(filePath, finalFile, { upsert: true });
-                          if (error) throw error;
-                          setUploadedFile(data.path);
-                          setUploadedFileSize(sizeKb);
+                          const up = await uploadComprovanteToStorage(selectedReq.db_id, f);
+                          const { error: updErr } = await supabase
+                            .from("pagamentos_recebidos")
+                            .update({
+                              comprovante_url: up.path,
+                              comprovante_size: up.size,
+                              updated_at: new Date().toISOString(),
+                            })
+                            .eq("id", selectedReq.db_id);
+                          if (updErr) throw updErr;
+                          setUploadedFile(up.path);
+                          setUploadedFileSize(up.size);
+                          await fetchRecebimentos();
                         } catch (err: any) {
-                          alert("Erro no upload: " + err.message);
-                          setUploadedFile(null);
-                          setUploadedFileSize(null);
+                          alert("Erro no upload do comprovante: " + err.message);
+                          setUploadedFile(selectedReq.comprovante_url || null);
+                          setUploadedFileSize(selectedReq.comprovante_size || null);
                         }
                       }}
                     />
                     <UploadCloud
-                      size={22}
+                      size={20}
                       strokeWidth={1.5}
-                      className="text-[#444] group-hover:text-[#3B82F6] transition-colors mb-2"
+                      className="text-[#444] group-hover:text-[#3B82F6] transition-colors mb-1.5"
                     />
                     {uploadedFile ? (
                       <div className="flex items-center gap-2 z-10 relative">
-                        <p className="text-[11px] text-[#3B82F6] font-medium truncate max-w-[200px]">
+                        <p className="text-[11px] text-[#3B82F6] font-medium truncate max-w-[190px]">
                           {uploadedFile.split("/").pop()}
                           {uploadedFileSize && (
                             <span className="text-[#888] font-normal ml-1">({uploadedFileSize})</span>
@@ -1517,16 +1798,13 @@ export default function PagamentosRecebidosTab({
                         {uploadedFile !== "Enviando..." && (
                           <button
                             type="button"
-                            onClick={async (e) => {
+                            onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
-                              const { data, error } = await supabase.storage
-                                .from("comprovantes")
-                                .createSignedUrl(uploadedFile, 60);
-                              if (data?.signedUrl) window.open(data.signedUrl, "_blank");
-                              else alert("Erro ao baixar: " + (error?.message || "Desconhecido"));
+                              handleOpenComprovante(uploadedFile);
                             }}
-                            className="p-1.5 rounded bg-[#111] hover:bg-[#1a1a1a] text-[#3B82F6] transition-colors"
+                            className="p-1.5 rounded bg-[#111] hover:bg-[#1a1a1a] text-[#3B82F6] cursor-pointer"
+                            title="Abrir comprovante"
                           >
                             <ArrowRight size={12} />
                           </button>
@@ -1534,149 +1812,14 @@ export default function PagamentosRecebidosTab({
                       </div>
                     ) : (
                       <>
-                        <p className="text-[11px] text-[#555]">Arraste o comprovante para cá</p>
-                        <p className="text-[9px] text-[#333] mt-0.5">PDF, JPG ou PNG</p>
+                        <p className="text-[11px] text-[#555]">Clique para enviar o comprovante</p>
+                        <p className="text-[9px] text-[#333] mt-0.5">PDF (até 5MB), JPG ou PNG</p>
                       </>
                     )}
                   </label>
                 </div>
-
-                {uploadedNF && (
-                  <div className="flex flex-col gap-2 pt-4 border-t border-[#1a1a1a]">
-                    <span className="text-[11px] text-[#666]">Nota Fiscal Emitida</span>
-                    <div
-                      onClick={async () => {
-                        const { data, error } = await supabase.storage
-                          .from("comprovantes")
-                          .createSignedUrl(uploadedNF, 60);
-                        if (data?.signedUrl) window.open(data.signedUrl, "_blank");
-                        else alert("Erro ao baixar: " + (error?.message || "Desconhecido"));
-                      }}
-                      className="flex items-center justify-between p-3 bg-[#080808] border border-[#1a1a1a] rounded-lg hover:border-[#3B82F6]/50 cursor-pointer transition-colors group"
-                    >
-                      <div className="flex items-center gap-2 overflow-hidden">
-                        <FileText size={16} className="text-[#3B82F6] shrink-0" />
-                        <span className="text-[11px] text-[#ddd] font-medium truncate">
-                          {uploadedNF.split("/").pop()}
-                        </span>
-                      </div>
-                      <ArrowRight size={12} className="text-[#555] group-hover:text-[#3B82F6]" />
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <h3 className="text-[12px] font-semibold text-[#ddd]">Status de Recebimento</h3>
-                <div className="flex items-center gap-3 bg-[#080808] border border-[#1a1a1a] rounded-lg p-3">
-                  <StatusPill
-                    label={selectedReq.statusFinanceiro}
-                    variant={
-                      selectedReq.statusFinanceiro === "Recebido"
-                        ? "emerald"
-                        : selectedReq.statusFinanceiro === "Cancelado"
-                        ? "red"
-                        : "default"
-                    }
-                  />
-                  <span className="text-[11px] text-[#666]">
-                    {selectedReq.statusFinanceiro === "Recebido"
-                      ? "Recebimento confirmado pelo Financeiro."
-                      : "Aguardando confirmação pelo setor Financeiro."}
-                  </span>
-                </div>
-
-                {uploadedFile && (
-                  <div className="flex flex-col gap-2 pt-2">
-                    <span className="text-[11px] text-[#666]">Comprovante Anexado</span>
-                    <div
-                      onClick={async () => {
-                        const { data, error } = await supabase.storage
-                          .from("comprovantes")
-                          .createSignedUrl(uploadedFile, 60);
-                        if (data?.signedUrl) window.open(data.signedUrl, "_blank");
-                        else alert("Erro ao baixar: " + (error?.message || "Desconhecido"));
-                      }}
-                      className="flex items-center justify-between p-3 bg-[#080808] border border-[#1a1a1a] rounded-lg hover:border-[#3B82F6]/50 cursor-pointer transition-colors group"
-                    >
-                      <div className="flex items-center gap-2 overflow-hidden">
-                        <FileText size={16} className="text-[#3B82F6] shrink-0" />
-                        <span className="text-[11px] text-[#ddd] font-medium truncate">
-                          {uploadedFile.split("/").pop()}
-                        </span>
-                      </div>
-                      <ArrowRight size={12} className="text-[#555] group-hover:text-[#3B82F6]" />
-                    </div>
-                  </div>
-                )}
-
-                {canUploadNF && (
-                  <div className="space-y-1.5 pt-4 border-t border-[#1a1a1a]">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-[#ddd]">Nota Fiscal</span>
-                      {selectedReq.statusIPA === "Concluído" && (
-                        <span className="text-[10px] text-[#2dd4bf] font-medium">Concluído</span>
-                      )}
-                    </div>
-                    <label className="flex flex-col items-center justify-center p-6 rounded-xl border border-dashed border-[#1a1a1a] hover:border-[#3B82F6]/40 bg-[#080808] cursor-pointer transition-colors group">
-                      <input
-                        type="file"
-                        className="hidden"
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          try {
-                            setUploadedNF("Enviando...");
-                            const fileExt = f.name.split(".").pop();
-                            const filePath = `recebidos/${selectedReq.db_id}/nf_${Math.random()}.${fileExt}`;
-                            let finalFile = f;
-                            if (f.type.startsWith("image/")) {
-                              finalFile = (await imageCompression(f, {
-                                maxSizeMB: 0.5,
-                                maxWidthOrHeight: 1920,
-                                useWebWorker: true,
-                              })) as File;
-                            } else if (f.type === "application/pdf" && f.size > 2 * 1024 * 1024) {
-                              alert("O arquivo PDF é maior que 2MB.");
-                              setUploadedNF(null);
-                              setUploadedNFSize(null);
-                              return;
-                            }
-                            const sizeKb = (finalFile.size / 1024).toFixed(0) + " KB";
-                            const { error, data } = await supabase.storage
-                              .from("comprovantes")
-                              .upload(filePath, finalFile, { upsert: true });
-                            if (error) throw error;
-                            setUploadedNF(data.path);
-                            setUploadedNFSize(sizeKb);
-                          } catch (err: any) {
-                            alert("Erro no upload: " + err.message);
-                            setUploadedNF(null);
-                            setUploadedNFSize(null);
-                          }
-                        }}
-                      />
-                      <UploadCloud
-                        size={22}
-                        strokeWidth={1.5}
-                        className="text-[#444] group-hover:text-[#3B82F6] transition-colors mb-2"
-                      />
-                      {uploadedNF ? (
-                        <p className="text-[11px] text-[#3B82F6] font-medium truncate max-w-[200px]">
-                          {uploadedNF.split("/").pop()}
-                        </p>
-                      ) : (
-                        <>
-                          <p className="text-[11px] text-[#555]">Arraste a Nota Fiscal para cá</p>
-                          <p className="text-[9px] text-[#333] mt-0.5">PDF, JPG ou PNG</p>
-                        </>
-                      )}
-                    </label>
-                  </div>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           {(uploadedFile !== (selectedReq.comprovante_url || null) ||
@@ -1707,14 +1850,14 @@ export default function PagamentosRecebidosTab({
           transition={{ type: "spring", bounce: 0, duration: 0.4 }}
           className="w-full p-2.5 sm:p-5 md:p-6 lg:px-8 lg:py-6 space-y-2.5 sm:space-y-4 md:space-y-5"
         >
-          {/* Aviso caso migration ainda não executada */}
           {tableMissing && (
             <div className="bg-[#F59E0B]/10 border border-[#F59E0B]/30 rounded-xl p-4 text-[12px] text-[#fbbf24] flex items-start gap-3">
               <AlertTriangle size={18} className="shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">Tabela `pagamentos_recebidos` ainda não criada no Supabase</p>
                 <p className="text-[11px] text-[#ccc] mt-1">
-                  Execute o script <code className="font-mono text-white">INSTALL_SUPABASE_10_PAGAMENTOS_RECEBIDOS.sql</code> no SQL Editor do Supabase para ativar o fluxo de Pagamentos Recebidos da ECOCLINIC.
+                  Execute os scripts <code className="font-mono text-white">INSTALL_SUPABASE_10_PAGAMENTOS_RECEBIDOS.sql</code> e{" "}
+                  <code className="font-mono text-white">INSTALL_SUPABASE_11_RECEBIMENTOS_PF.sql</code> no SQL Editor do Supabase.
                 </p>
               </div>
             </div>
@@ -1759,7 +1902,7 @@ export default function PagamentosRecebidosTab({
                     totalPendentes > 0 ? "text-[#fbbf24]" : "text-[#2dd4bf]"
                   }`}
                 >
-                  {brl(valorPendente)} a receber
+                  {brl(valorPendente)} pendente
                 </p>
               </div>
             </div>
@@ -1806,8 +1949,8 @@ export default function PagamentosRecebidosTab({
           {/* TABLE CONTAINER */}
           <div className="bg-[#0c0c0c] border border-[#1a1a1a] rounded-xl overflow-hidden">
             {/* Header + Filters */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#1a1a1a]">
-              <div className="flex items-center justify-between lg:justify-start gap-2 shrink-0">
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#1a1a1a]">
+              <div className="flex items-center justify-between xl:justify-start gap-2 shrink-0">
                 <div className="flex items-center gap-2">
                   <h2 className="text-[12px] sm:text-[14px] font-semibold text-[#eee]">
                     Pagamentos Recebidos
@@ -1860,7 +2003,7 @@ export default function PagamentosRecebidosTab({
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full xl:w-auto">
                 {/* Status Pills */}
                 <div className="flex items-center bg-[#080808] border border-[#222] rounded-lg p-0.5 shrink-0 w-fit">
                   {(
@@ -1896,7 +2039,7 @@ export default function PagamentosRecebidosTab({
                 </div>
 
                 {/* Search */}
-                <div className="relative w-full sm:w-[220px] xl:w-[280px]">
+                <div className="relative w-full sm:w-[210px] xl:w-[240px]">
                   <Search
                     size={13}
                     strokeWidth={1.8}
@@ -1909,7 +2052,7 @@ export default function PagamentosRecebidosTab({
                       setSearchQuery(e.target.value);
                       setCurrentPage(1);
                     }}
-                    placeholder="Pesquisar pagadora, funcionário ou #ID..."
+                    placeholder="Pesquisar pagador, serviço, CPF ou #ID..."
                     className="w-full bg-[#080808] border border-[#222] focus:border-[#3B82F6] rounded-lg pl-8 pr-7 py-1.5 text-[11px] text-[#ddd] placeholder:text-[#555] outline-none transition-colors"
                   />
                   {searchQuery && (
@@ -1926,8 +2069,41 @@ export default function PagamentosRecebidosTab({
                   )}
                 </div>
 
-                {/* Empresa Pagadora Filter */}
-                <div className="relative w-full sm:w-[190px] xl:w-[220px]">
+                {/* Forma de Pagamento Filter */}
+                <div className="relative w-full sm:w-[135px]">
+                  <CreditCard
+                    size={12}
+                    strokeWidth={1.8}
+                    className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                      formaFilter !== "all" ? "text-[#3B82F6]" : "text-[#555]"
+                    }`}
+                  />
+                  <select
+                    value={formaFilter}
+                    onChange={(e) => {
+                      setFormaFilter(e.target.value as "all" | FormaPagamento);
+                      setCurrentPage(1);
+                    }}
+                    className={`w-full appearance-none bg-[#080808] border rounded-lg pl-7 pr-6 py-1.5 text-[11px] outline-none cursor-pointer transition-colors ${
+                      formaFilter !== "all"
+                        ? "border-[#3B82F6]/60 text-[#eee]"
+                        : "border-[#222] hover:border-[#333] text-[#ccc]"
+                    }`}
+                  >
+                    <option value="all">Pagamento</option>
+                    <option value="pix">PIX</option>
+                    <option value="credito">Crédito</option>
+                    <option value="debito">Débito</option>
+                    <option value="dinheiro">Dinheiro</option>
+                  </select>
+                  <ChevronDown
+                    size={12}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#555] pointer-events-none"
+                  />
+                </div>
+
+                {/* Empresa Pagadora / PF Filter */}
+                <div className="relative w-full sm:w-[175px]">
                   <Building2
                     size={13}
                     strokeWidth={1.8}
@@ -1947,7 +2123,8 @@ export default function PagamentosRecebidosTab({
                         : "border-[#222] hover:border-[#333] text-[#ccc]"
                     }`}
                   >
-                    <option value="all">Todas as Pagadoras</option>
+                    <option value="all">Todos os Pagadores</option>
+                    <option value="__PF__">Apenas Pessoa Física (PF)</option>
                     {empresasFiltroOptions.map((nome) => (
                       <option key={nome} value={nome}>
                         {nome}
@@ -1989,7 +2166,7 @@ export default function PagamentosRecebidosTab({
                 <p className="text-[#555] text-[11px]">
                   {hasActiveFilter
                     ? "Nenhum recebimento encontrado para os filtros aplicados."
-                    : "Nenhum pagamento recebido cadastrado ainda."}
+                    : "Nenhum pagamento recebido informado ainda."}
                 </p>
                 {hasActiveFilter && (
                   <button
@@ -2024,10 +2201,7 @@ export default function PagamentosRecebidosTab({
                               <span className="text-[10px] text-[#555]">{item.data}</span>
                             </div>
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <UrgenciaBadge
-                                urgencia={item.urgencia}
-                                statusFinanceiro={item.statusFinanceiro}
-                              />
+                              <FormaPagamentoBadge forma={item.formaPagamento} />
                               <StatusPill
                                 label={item.statusFinanceiro}
                                 variant={
@@ -2043,15 +2217,13 @@ export default function PagamentosRecebidosTab({
                           <div className="flex items-end justify-between gap-2 mt-0.5">
                             <div className="min-w-0 flex-1">
                               <div className="text-[12px] font-semibold text-[#eee] flex items-center min-w-0">
-                                <EmpresasResumo
-                                  empresasList={item.empresasList}
-                                  fallback={item.pagadora}
-                                  compact
-                                />
+                                <PagadorResumo item={item} compact />
                               </div>
-                              <p className="text-[10px] text-[#34D399] mt-0.5">
-                                Recebedora: {item.empresaRecebedora}
-                              </p>
+                              {item.observacao && (
+                                <p className="text-[10px] text-[#777] truncate mt-0.5">
+                                  {item.observacao}
+                                </p>
+                              )}
                             </div>
                             <span className="text-[12px] font-bold text-[#34D399] shrink-0">
                               {brl(item.valor)}
@@ -2073,13 +2245,13 @@ export default function PagamentosRecebidosTab({
                             ID
                           </th>
                           <th className="px-2 py-2 text-[9px] font-semibold text-[#444] uppercase tracking-wider">
-                            Empresa Pagadora
+                            Pagador / Serviço
                           </th>
                           <th className="w-[74px] px-2 py-2 text-[9px] font-semibold text-[#444] uppercase tracking-wider text-right">
                             Valor
                           </th>
                           <th className="w-[84px] px-2 py-2 text-[9px] font-semibold text-[#444] uppercase tracking-wider text-right">
-                            Status
+                            Tipo
                           </th>
                         </tr>
                       </thead>
@@ -2099,11 +2271,7 @@ export default function PagamentosRecebidosTab({
                               </td>
                               <td className="px-2 py-2 min-w-0">
                                 <div className="font-medium text-[#ddd] text-[11px] flex items-center min-w-0">
-                                  <EmpresasResumo
-                                    empresasList={item.empresasList}
-                                    fallback={item.pagadora}
-                                    compact
-                                  />
+                                  <PagadorResumo item={item} compact />
                                 </div>
                                 <div className="mt-0.5">
                                   <DataCell
@@ -2117,16 +2285,7 @@ export default function PagamentosRecebidosTab({
                                 {brl(item.valor)}
                               </td>
                               <td className="px-2 py-2 text-right">
-                                <StatusPill
-                                  label={item.statusFinanceiro}
-                                  variant={
-                                    item.statusFinanceiro === "Recebido"
-                                      ? "emerald"
-                                      : item.statusFinanceiro === "Cancelado"
-                                      ? "red"
-                                      : "default"
-                                  }
-                                />
+                                <FormaPagamentoBadge forma={item.formaPagamento} />
                               </td>
                             </tr>
                           );
@@ -2141,36 +2300,36 @@ export default function PagamentosRecebidosTab({
                   <table className="w-full text-left">
                     <thead>
                       <tr className="border-b border-[#1a1a1a]">
-                        <th className="w-[88px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                        <th className="w-[84px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
                           ID
                         </th>
-                        <th className="w-[155px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                        <th className="w-[150px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
                           Data Solicitação
                         </th>
-                        <th className="w-[14%] min-w-[130px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
-                          Recebedora
+                        <th className="w-[24%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                          Pagador (PJ / PF)
                         </th>
-                        <th className="w-[28%] min-w-[200px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
-                          Empresa Pagadora
+                        <th className="w-[24%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                          Serviço / Observação
                         </th>
                         <th className="w-[11%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                          Pagamento
+                        </th>
+                        <th className="w-[10%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
                           Valor
                         </th>
-                        <th className="w-[8%] px-4 py-3 md:px-4 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-center">
-                          Urgência
-                        </th>
-                        <th className="w-[11%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
-                          Status IPA
+                        <th className="w-[10%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                          Comprovante
                         </th>
                         <th
                           className={`w-[11%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap ${
                             userRole !== "ipa" ? "text-right md:px-6" : ""
                           }`}
                         >
-                          Recebimento
+                          Status
                         </th>
                         {userRole === "ipa" && (
-                          <th className="w-[76px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">
+                          <th className="w-[74px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">
                             Ações
                           </th>
                         )}
@@ -2179,8 +2338,6 @@ export default function PagamentosRecebidosTab({
                     <tbody>
                       {paginatedRecebimentos.map((item) => {
                         const isActive = item.id === selectedId && rightPanel === "detalhes";
-                        const canDelete =
-                          userRole === "ipa" && item.statusFinanceiro !== "Recebido";
                         return (
                           <tr
                             key={item.id}
@@ -2195,32 +2352,37 @@ export default function PagamentosRecebidosTab({
                             <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
                               <DataCell createdAt={item.created_at} fallbackData={item.data} />
                             </td>
-                            <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#34D399]">
-                                <ArrowDownLeft size={12} />
-                                {item.empresaRecebedora}
-                              </span>
-                            </td>
                             <td className="px-4 py-3 md:px-5 md:py-3.5 font-medium text-[#ddd]">
-                              <EmpresasResumo
-                                empresasList={item.empresasList}
-                                fallback={item.pagadora}
-                              />
+                              <PagadorResumo item={item} />
+                            </td>
+                            <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#888] max-w-[280px]">
+                              <p className="truncate" title={item.observacao || ""}>
+                                {item.observacao || <span className="text-[#444] italic">—</span>}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
+                              <FormaPagamentoBadge forma={item.formaPagamento} />
                             </td>
                             <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#999] font-medium whitespace-nowrap tabular-nums">
                               {brl(item.valor)}
                             </td>
-                            <td className="px-4 py-3 md:px-5 md:py-3.5 text-center">
-                              <UrgenciaBadge
-                                urgencia={item.urgencia}
-                                statusFinanceiro={item.statusFinanceiro}
-                              />
-                            </td>
                             <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
-                              <StatusPill
-                                label={item.statusIPA}
-                                variant={item.statusIPA === "Rascunho" ? "muted" : "default"}
-                              />
+                              {item.comprovante_url ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenComprovante(item.comprovante_url!);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-semibold bg-[#3B82F6]/10 text-[#60A5FA] border border-[#3B82F6]/20 hover:bg-[#3B82F6]/20 transition-colors cursor-pointer"
+                                  title="Abrir comprovante no Storage"
+                                >
+                                  <FileText size={11} />
+                                  <span>Ver</span>
+                                </button>
+                              ) : (
+                                <span className="text-[11px] text-[#444]">—</span>
+                              )}
                             </td>
                             <td
                               className={`px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap ${
@@ -2240,21 +2402,17 @@ export default function PagamentosRecebidosTab({
                             </td>
                             {userRole === "ipa" && (
                               <td className="px-4 py-3 md:px-6 md:py-3.5 text-right whitespace-nowrap">
-                                {canDelete ? (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setItemParaExcluir(item);
-                                    }}
-                                    className="p-1.5 rounded-lg text-[#555] hover:text-red-400 hover:bg-red-500/10 transition-colors inline-flex items-center justify-center cursor-pointer"
-                                    title="Excluir recebimento"
-                                  >
-                                    <Trash2 size={13} />
-                                  </button>
-                                ) : (
-                                  <span className="text-[10px] text-[#444] italic">Recebido</span>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setItemParaExcluir(item);
+                                  }}
+                                  className="p-1.5 rounded-lg text-[#555] hover:text-red-400 hover:bg-red-500/10 transition-colors inline-flex items-center justify-center cursor-pointer"
+                                  title="Excluir lançamento"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
                               </td>
                             )}
                           </tr>
@@ -2412,9 +2570,15 @@ export default function PagamentosRecebidosTab({
                   </span>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <span className="text-[#666] shrink-0">Pagadora:</span>
+                  <span className="text-[#666] shrink-0">Pagador:</span>
                   <span className="text-[#ccc] font-medium text-right">
                     {itemParaExcluir.pagadora}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="text-[#666]">Pagamento:</span>
+                  <span className="text-[#ccc] font-medium">
+                    {formatFormaPagamento(itemParaExcluir.formaPagamento)}
                   </span>
                 </div>
                 <div className="flex justify-between gap-3">
