@@ -3318,7 +3318,7 @@ function PaginacaoTabela({
   const pages = getPageNumbers();
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3 border-t border-[#1a1a1a] bg-[#0a0a0a]/60">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3 border-t border-[#1a1a1a] bg-[#0a0a0a]">
       <p className="text-[10px] sm:text-[11px] text-[#666] tabular-nums">
         Mostrando <span className="text-[#ccc] font-medium">{startItem}</span>–
         <span className="text-[#ccc] font-medium">{endItem}</span> de{" "}

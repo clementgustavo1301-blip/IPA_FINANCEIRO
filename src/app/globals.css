@@ -215,6 +215,7 @@ html.light .bg-\[\#080808\] {
 /* Surfaces, Cards, Drawers, Modals */
 html.light .bg-\[\#0c0c0c\],
 html.light .bg-\[\#0a0a0a\],
+html.light .bg-\[\#0a0a0a\]\/60,
 html.light .bg-\[\#0e0e0e\],
 html.light .bg-\[\#0f0f0f\] {
   background-color: #FFFFFF !important;

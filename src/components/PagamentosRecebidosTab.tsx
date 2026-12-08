@@ -2028,7 +2028,7 @@ export default function PagamentosRecebidosTab({
                               ? "bg-[#F59E0B]/15 text-[#fbbf24]"
                               : opt.id === "Recebido"
                               ? "bg-[#10B981]/15 text-[#34D399]"
-                              : "bg-[#222] text-white"
+                              : "bg-[#222] text-[#eee]"
                             : "text-[#666] hover:text-[#ccc]"
                         }`}
                       >
@@ -2423,7 +2423,7 @@ export default function PagamentosRecebidosTab({
                 </div>
 
                 {/* PAGINAÇÃO (15 itens/página) */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3 border-t border-[#1a1a1a] bg-[#0a0a0a]/60">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3 border-t border-[#1a1a1a] bg-[#0a0a0a]">
                   <p className="text-[10px] sm:text-[11px] text-[#666] tabular-nums">
                     Mostrando{" "}
                     <span className="text-[#ccc] font-medium">
