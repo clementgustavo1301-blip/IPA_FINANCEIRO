@@ -64,6 +64,9 @@ interface PagamentoRecebido {
   nota_fiscal_size?: string;
   solicitado_por_nome?: string;
   observacao?: string;
+  lancado: boolean;
+  lancado_por_nome?: string;
+  lancado_em?: string;
 }
 
 interface EmpresaOption {
@@ -338,6 +341,7 @@ export default function PagamentosRecebidosTab({
   const [empresaFilter, setEmpresaFilter] = useState<string>("all");
   const [formaFilter, setFormaFilter] = useState<"all" | FormaPagamento>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "Pendente" | "Recebido">("all");
+  const [lancadoFilter, setLancadoFilter] = useState<"all" | "nao_lancado" | "lancado">("all");
   const [currentPage, setCurrentPage] = useState(1);
 
   // Form state
@@ -459,6 +463,9 @@ export default function PagamentosRecebidosTab({
           nota_fiscal_size: s.nota_fiscal_size,
           solicitado_por_nome: s.solicitado_por_nome,
           observacao: s.observacao,
+          lancado: Boolean(s.lancado),
+          lancado_por_nome: s.lancado_por_nome || undefined,
+          lancado_em: s.lancado_em || undefined,
         };
       });
       setRecebimentos(formatted);
@@ -493,13 +500,15 @@ export default function PagamentosRecebidosTab({
     searchQuery.trim() !== "" ||
     empresaFilter !== "all" ||
     formaFilter !== "all" ||
-    statusFilter !== "all";
+    statusFilter !== "all" ||
+    lancadoFilter !== "all";
 
   const clearFilters = useCallback(() => {
     setSearchQuery("");
     setEmpresaFilter("all");
     setFormaFilter("all");
     setStatusFilter("all");
+    setLancadoFilter("all");
     setCurrentPage(1);
   }, []);
 
@@ -518,6 +527,13 @@ export default function PagamentosRecebidosTab({
         return false;
       }
       if (statusFilter === "Recebido" && r.statusFinanceiro !== "Recebido") {
+        return false;
+      }
+
+      if (lancadoFilter === "lancado" && !r.lancado) {
+        return false;
+      }
+      if (lancadoFilter === "nao_lancado" && r.lancado) {
         return false;
       }
 
@@ -559,7 +575,7 @@ export default function PagamentosRecebidosTab({
 
       return true;
     });
-  }, [recebimentos, statusFilter, formaFilter, empresaFilter, searchQuery]);
+  }, [recebimentos, statusFilter, lancadoFilter, formaFilter, empresaFilter, searchQuery]);
 
   // Pagination
   const totalPages = Math.max(1, Math.ceil(filteredRecebimentos.length / ITEMS_PER_PAGE));
@@ -989,6 +1005,52 @@ export default function PagamentosRecebidosTab({
       await fetchRecebimentos();
     }
   }, [selectedId, recebimentos, fetchRecebimentos]);
+
+  const toggleLancado = useCallback(
+    async (item: PagamentoRecebido) => {
+      if (userRole !== "financeiro") return;
+
+      const novoLancado = !item.lancado;
+      const agoraIso = novoLancado ? new Date().toISOString() : null;
+      const quemLancou = novoLancado ? userName || "Financeiro" : null;
+
+      setRecebimentos((prev) =>
+        prev.map((r) =>
+          r.id === item.id
+            ? {
+                ...r,
+                lancado: novoLancado,
+                lancado_por_nome: quemLancou || undefined,
+                lancado_em: agoraIso || undefined,
+              }
+            : r
+        )
+      );
+
+      const { error } = await supabase
+        .from("pagamentos_recebidos")
+        .update({
+          lancado: novoLancado,
+          lancado_por_nome: quemLancou,
+          lancado_em: agoraIso,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", item.db_id);
+
+      if (error) {
+        const msg = error.message || "";
+        if (msg.includes("lancado")) {
+          alert(
+            "Execute o script INSTALL_SUPABASE_12_RECEBIMENTOS_LANCADO.sql no SQL Editor do Supabase para habilitar a marcação Lançado / Não Lançado."
+          );
+        } else {
+          alert("Erro ao atualizar marcação de lançamento: " + msg);
+        }
+        await fetchRecebimentos();
+      }
+    },
+    [userRole, userName, fetchRecebimentos]
+  );
 
   const handleSaveDetalhes = useCallback(async () => {
     if (!selectedId) return;
@@ -1722,6 +1784,54 @@ export default function PagamentosRecebidosTab({
                 </div>
               )}
 
+              {/* Controle de Lançamento (Financeiro) */}
+              <div className="rounded-xl border border-[#1a1a1a] bg-[#080808] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-medium text-[#ddd] block">
+                      {userRole === "financeiro" ? "Marcar como Lançado" : "Controle Financeiro"}
+                    </span>
+                    <span className="text-[10px] text-[#666]">
+                      {selectedReq.lancado
+                        ? selectedReq.lancado_por_nome
+                          ? `Lançado por ${selectedReq.lancado_por_nome}${
+                              selectedReq.lancado_em
+                                ? " em " +
+                                  new Date(selectedReq.lancado_em).toLocaleDateString("pt-BR") +
+                                  " às " +
+                                  new Date(selectedReq.lancado_em).toLocaleTimeString("pt-BR", {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })
+                                : ""
+                            }`
+                          : "Já lançado pelo Financeiro"
+                        : "Ainda não lançado pelo Financeiro"}
+                    </span>
+                  </div>
+                  {userRole === "financeiro" ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleLancado(selectedReq)}
+                      className={`w-10 h-[22px] flex items-center rounded-full p-[3px] transition-colors duration-200 cursor-pointer shrink-0 ${
+                        selectedReq.lancado ? "bg-[#3B82F6]" : "bg-[#222]"
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 bg-white rounded-full shadow-sm transition-transform duration-200 ${
+                          selectedReq.lancado ? "translate-x-[18px]" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  ) : (
+                    <StatusPill
+                      label={selectedReq.lancado ? "Lançado" : "Não Lançado"}
+                      variant={selectedReq.lancado ? "blue" : "default"}
+                    />
+                  )}
+                </div>
+              </div>
+
               {/* Comprovante (Supabase Storage) */}
               {canUploadComprovante && (
                 <div className="space-y-1.5">
@@ -2038,6 +2148,40 @@ export default function PagamentosRecebidosTab({
                   })}
                 </div>
 
+                {/* Quick Lançamento Filter (Financeiro) */}
+                <div className="inline-flex items-center bg-[#080808] border border-[#222] rounded-lg p-0.5 shrink-0">
+                  {(
+                    [
+                      { id: "all", label: "Todos" },
+                      { id: "nao_lancado", label: "Não Lançados" },
+                      { id: "lancado", label: "Lançados" },
+                    ] as const
+                  ).map((opt) => {
+                    const isActive = lancadoFilter === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setLancadoFilter(opt.id);
+                          setCurrentPage(1);
+                        }}
+                        className={`px-2.5 py-1 rounded-md text-[10px] sm:text-[11px] font-medium transition-colors cursor-pointer ${
+                          isActive
+                            ? opt.id === "nao_lancado"
+                              ? "bg-[#F59E0B]/15 text-[#fbbf24]"
+                              : opt.id === "lancado"
+                              ? "bg-[#3B82F6]/15 text-[#60A5FA]"
+                              : "bg-[#222] text-[#eee]"
+                            : "text-[#666] hover:text-[#ccc]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
                 {/* Search */}
                 <div className="relative w-full sm:w-[210px] xl:w-[240px]">
                   <Search
@@ -2202,6 +2346,28 @@ export default function PagamentosRecebidosTab({
                             </div>
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <FormaPagamentoBadge forma={item.formaPagamento} />
+                              {userRole === "financeiro" ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleLancado(item);
+                                  }}
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors cursor-pointer ${
+                                    item.lancado
+                                      ? "bg-[#3B82F6]/15 text-[#60A5FA] border-[#3B82F6]/30"
+                                      : "bg-[#F59E0B]/10 text-[#fbbf24] border-[#F59E0B]/25"
+                                  }`}
+                                >
+                                  {item.lancado ? <Check size={10} /> : <Clock size={10} />}
+                                  <span>{item.lancado ? "Lançado" : "Não Lançado"}</span>
+                                </button>
+                              ) : (
+                                <StatusPill
+                                  label={item.lancado ? "Lançado" : "Não Lançado"}
+                                  variant={item.lancado ? "blue" : "default"}
+                                />
+                              )}
                               <StatusPill
                                 label={item.statusFinanceiro}
                                 variant={
@@ -2321,8 +2487,11 @@ export default function PagamentosRecebidosTab({
                         <th className="w-[10%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
                           Comprovante
                         </th>
+                        <th className="w-[12%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                          Lançamento
+                        </th>
                         <th
-                          className={`w-[11%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap ${
+                          className={`w-[10%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap ${
                             userRole !== "ipa" ? "text-right md:px-6" : ""
                           }`}
                         >
@@ -2382,6 +2551,41 @@ export default function PagamentosRecebidosTab({
                                 </button>
                               ) : (
                                 <span className="text-[11px] text-[#444]">—</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
+                              {userRole === "financeiro" ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleLancado(item);
+                                  }}
+                                  title={
+                                    item.lancado
+                                      ? item.lancado_por_nome
+                                        ? `Lançado por ${item.lancado_por_nome} — clique para desmarcar`
+                                        : "Lançado — clique para desmarcar"
+                                      : "Clique para marcar como Lançado"
+                                  }
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors cursor-pointer ${
+                                    item.lancado
+                                      ? "bg-[#3B82F6]/12 text-[#60A5FA] border-[#3B82F6]/25 hover:bg-[#3B82F6]/20"
+                                      : "bg-[#F59E0B]/10 text-[#fbbf24] border-[#F59E0B]/25 hover:bg-[#F59E0B]/20"
+                                  }`}
+                                >
+                                  {item.lancado ? (
+                                    <CheckCircle2 size={11} />
+                                  ) : (
+                                    <Clock size={11} />
+                                  )}
+                                  <span>{item.lancado ? "Lançado" : "Não Lançado"}</span>
+                                </button>
+                              ) : (
+                                <StatusPill
+                                  label={item.lancado ? "Lançado" : "Não Lançado"}
+                                  variant={item.lancado ? "blue" : "default"}
+                                />
                               )}
                             </td>
                             <td
