@@ -351,7 +351,7 @@ export default function PagamentosRecebidosTab({
   const [formFormaPagamento, setFormFormaPagamento] = useState<FormaPagamento>("pix");
   const [formStatusFinanceiro, setFormStatusFinanceiro] = useState<"Recebido" | "Pendente">("Recebido");
   const [formEstado, setFormEstado] = useState("RN");
-  const [formCidade, setFormCidade] = useState("Natal");
+  const [formCidade, setFormCidade] = useState("Mossoró");
   const [formPagadoras, setFormPagadoras] = useState<string[]>([]);
   const [formColabInput, setFormColabInput] = useState("");
   const [formColabs, setFormColabs] = useState<string[]>([]);
@@ -639,7 +639,7 @@ export default function PagamentosRecebidosTab({
     setFormColabs([]);
     setFormColabInput("");
     setFormValor("R$ 0,00");
-    setFormCidade("Natal");
+    setFormCidade("Mossoró");
     setFormEstado("RN");
     setFormDataAtendimento("");
     setFormObservacao("");
@@ -702,7 +702,7 @@ export default function PagamentosRecebidosTab({
           : []
       );
       setFormEstado(current.estado || "RN");
-      setFormCidade(current.cidade || "Natal");
+      setFormCidade(current.cidade || "Mossoró");
       setFormValor(brl(current.valor));
       setFormColabs(current.colaboradoresList);
       setFormObservacao(current.observacao || "");
@@ -793,7 +793,7 @@ export default function PagamentosRecebidosTab({
       setIsSubmitting(true);
       try {
         const finalEstado = formEstado && formEstado !== "Selecione" ? formEstado : "RN";
-        const finalCidade = formCidade.trim() || "Natal";
+        const finalCidade = formCidade.trim() || "Mossoró";
         const statusIpaValue = formStatusFinanceiro === "Recebido" ? "Concluído" : "Enviado";
 
         if (rightPanel === "editar" && selectedId) {
@@ -1487,7 +1487,7 @@ export default function PagamentosRecebidosTab({
                 type="text"
                 value={formCidade}
                 onChange={(e) => setFormCidade(e.target.value)}
-                placeholder="Ex: Natal"
+                placeholder="Ex: Mossoró"
                 className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
               />
             </div>
