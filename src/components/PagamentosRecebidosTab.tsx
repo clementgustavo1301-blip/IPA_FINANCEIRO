@@ -1176,7 +1176,7 @@ export default function PagamentosRecebidosTab({
           <X size={15} />
         </button>
       </div>
-      <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto no-scrollbar flex flex-col">
+      <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto flex flex-col">
         <div className="p-3.5 sm:p-5 space-y-3 sm:space-y-4 flex-1">
           {/* Empresa Recebedora Fixa */}
           <div className="space-y-1">
@@ -1589,7 +1589,7 @@ export default function PagamentosRecebidosTab({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto no-scrollbar flex flex-col">
+        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
           <div className="p-3.5 sm:p-5 space-y-3.5 sm:space-y-5 flex-1">
             {/* ID */}
             <div className="flex items-center gap-2">
@@ -2057,23 +2057,33 @@ export default function PagamentosRecebidosTab({
           </div>
 
           {/* TABLE CONTAINER */}
-          <div className="bg-[#0c0c0c] border border-[#1a1a1a] rounded-xl overflow-hidden">
+          <div className="bg-[#0c0c0c] border border-[#1a1a1a] rounded-xl overflow-hidden min-w-0">
             {/* Header + Filters */}
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#1a1a1a]">
-              <div className="flex items-center justify-between xl:justify-start gap-2 shrink-0">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-[12px] sm:text-[14px] font-semibold text-[#eee]">
+            <div className="flex flex-col gap-3 px-3.5 py-3 sm:px-5 sm:py-3.5 border-b border-[#1a1a1a]">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2 min-w-0">
+                  <h2 className="text-[12px] sm:text-[14px] font-semibold text-[#eee] truncate">
                     Pagamentos Recebidos
                   </h2>
-                  <span className="text-[9px] sm:text-[10px] bg-[#10B981]/10 border border-[#10B981]/25 text-[#34D399] px-2 py-0.5 rounded-full font-semibold">
+                  <span className="text-[9px] sm:text-[10px] bg-[#10B981]/10 border border-[#10B981]/25 text-[#34D399] px-2 py-0.5 rounded-full font-semibold shrink-0">
                     {EMPRESA_RECEBEDORA_FIXA}
                   </span>
-                  <span className="text-[9px] sm:text-[10px] bg-[#141414] border border-[#222] text-[#888] px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full font-mono">
+                  <span className="text-[9px] sm:text-[10px] bg-[#141414] border border-[#222] text-[#888] px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full font-mono shrink-0">
                     {hasActiveFilter
                       ? `${filteredRecebimentos.length}/${recebimentos.length}`
                       : recebimentos.length}
                   </span>
                 </div>
+
+                {userRole === "ipa" && (
+                  <button
+                    onClick={openNovoRecebimento}
+                    className="hidden sm:inline-flex bg-[#3B82F6] hover:bg-[#2563EB] text-white pl-3 pr-3.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors items-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    <span>Novo Recebimento</span>
+                    <ArrowRight size={12} />
+                  </button>
+                )}
 
                 <div className="flex items-center gap-1.5 sm:hidden">
                   <div className="flex bg-[#111] border border-[#222] rounded-lg p-0.5">
@@ -2113,7 +2123,7 @@ export default function PagamentosRecebidosTab({
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full xl:w-auto">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full">
                 {/* Status Pills */}
                 <div className="flex items-center bg-[#080808] border border-[#222] rounded-lg p-0.5 shrink-0 w-fit">
                   {(
@@ -2291,16 +2301,6 @@ export default function PagamentosRecebidosTab({
                     <span>Limpar</span>
                   </button>
                 )}
-
-                {userRole === "ipa" && (
-                  <button
-                    onClick={openNovoRecebimento}
-                    className="hidden sm:inline-flex bg-[#3B82F6] hover:bg-[#2563EB] text-white pl-3 pr-3.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors items-center gap-1.5 shrink-0 cursor-pointer"
-                  >
-                    <span>Novo Recebimento</span>
-                    <ArrowRight size={12} />
-                  </button>
-                )}
               </div>
             </div>
 
@@ -2462,43 +2462,43 @@ export default function PagamentosRecebidosTab({
                 )}
 
                 {/* DESKTOP TABLE */}
-                <div className="hidden sm:block overflow-x-auto no-scrollbar">
+                <div className="hidden sm:block table-scroll">
                   <table className="w-full text-left">
                     <thead>
                       <tr className="border-b border-[#1a1a1a]">
-                        <th className="w-[84px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                        <th className="px-3 py-3 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
                           ID
                         </th>
-                        <th className="w-[150px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
-                          Data Solicitação
+                        <th className="px-3 py-3 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                          Data
                         </th>
-                        <th className="w-[24%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                        <th className="px-3 py-3 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
                           Pagador (PJ / PF)
                         </th>
-                        <th className="w-[24%] min-w-[180px] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
-                          Serviço / Observação
+                        <th className="px-3 py-3 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                          Serviço / Obs.
                         </th>
-                        <th className="w-[11%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
-                          Pagamento
+                        <th className="px-3 py-3 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                          Pgto
                         </th>
-                        <th className="w-[10%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                        <th className="px-3 py-3 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
                           Valor
                         </th>
-                        <th className="w-[10%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
-                          Comprovante
+                        <th className="px-3 py-3 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                          Comp.
                         </th>
-                        <th className="w-[12%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
+                        <th className="px-3 py-3 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap">
                           Lançamento
                         </th>
                         <th
-                          className={`w-[10%] px-4 py-3 md:px-5 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap ${
-                            userRole !== "ipa" ? "text-right md:px-6" : ""
+                          className={`px-3 py-3 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap ${
+                            userRole !== "ipa" ? "text-right" : ""
                           }`}
                         >
                           Status
                         </th>
                         {userRole === "ipa" && (
-                          <th className="w-[74px] px-4 py-3 md:px-6 md:py-3.5 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">
+                          <th className="px-3 py-3 text-[10px] font-semibold text-[#444] uppercase tracking-wider whitespace-nowrap text-right">
                             Ações
                           </th>
                         )}
@@ -2515,27 +2515,29 @@ export default function PagamentosRecebidosTab({
                               isActive ? "bg-[#111]" : "hover:bg-[#0f0f0f]"
                             }`}
                           >
-                            <td className="px-4 py-3 md:px-6 md:py-3.5 font-mono text-[11px] text-[#555] whitespace-nowrap">
+                            <td className="px-3 py-3 font-mono text-[11px] text-[#555] whitespace-nowrap">
                               {item.id}
                             </td>
-                            <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
-                              <DataCell createdAt={item.created_at} fallbackData={item.data} />
+                            <td className="px-3 py-3 whitespace-nowrap">
+                              <DataCell createdAt={item.created_at} fallbackData={item.data} compact />
                             </td>
-                            <td className="px-4 py-3 md:px-5 md:py-3.5 font-medium text-[#ddd]">
-                              <PagadorResumo item={item} />
+                            <td className="px-3 py-3 font-medium text-[#ddd] max-w-[200px] xl:max-w-[240px]">
+                              <div className="truncate">
+                                <PagadorResumo item={item} compact />
+                              </div>
                             </td>
-                            <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#888] max-w-[280px]">
+                            <td className="px-3 py-3 text-[#888] max-w-[180px] xl:max-w-[240px]">
                               <p className="truncate" title={item.observacao || ""}>
                                 {item.observacao || <span className="text-[#444] italic">—</span>}
                               </p>
                             </td>
-                            <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
+                            <td className="px-3 py-3 whitespace-nowrap">
                               <FormaPagamentoBadge forma={item.formaPagamento} />
                             </td>
-                            <td className="px-4 py-3 md:px-5 md:py-3.5 text-[#999] font-medium whitespace-nowrap tabular-nums">
+                            <td className="px-3 py-3 text-[#999] font-medium whitespace-nowrap tabular-nums">
                               {brl(item.valor)}
                             </td>
-                            <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
+                            <td className="px-3 py-3 whitespace-nowrap">
                               {item.comprovante_url ? (
                                 <button
                                   type="button"
@@ -2543,7 +2545,7 @@ export default function PagamentosRecebidosTab({
                                     e.stopPropagation();
                                     handleOpenComprovante(item.comprovante_url!);
                                   }}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-semibold bg-[#3B82F6]/10 text-[#60A5FA] border border-[#3B82F6]/20 hover:bg-[#3B82F6]/20 transition-colors cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-semibold bg-[#3B82F6]/10 text-[#60A5FA] border border-[#3B82F6]/20 hover:bg-[#3B82F6]/20 transition-colors cursor-pointer"
                                   title="Abrir comprovante no Storage"
                                 >
                                   <FileText size={11} />
@@ -2553,7 +2555,7 @@ export default function PagamentosRecebidosTab({
                                 <span className="text-[11px] text-[#444]">—</span>
                               )}
                             </td>
-                            <td className="px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap">
+                            <td className="px-3 py-3 whitespace-nowrap">
                               {userRole === "financeiro" ? (
                                 <button
                                   type="button"
@@ -2589,8 +2591,8 @@ export default function PagamentosRecebidosTab({
                               )}
                             </td>
                             <td
-                              className={`px-4 py-3 md:px-5 md:py-3.5 whitespace-nowrap ${
-                                userRole !== "ipa" ? "text-right md:px-6" : ""
+                              className={`px-3 py-3 whitespace-nowrap ${
+                                userRole !== "ipa" ? "text-right" : ""
                               }`}
                             >
                               <StatusPill
@@ -2605,7 +2607,7 @@ export default function PagamentosRecebidosTab({
                               />
                             </td>
                             {userRole === "ipa" && (
-                              <td className="px-4 py-3 md:px-6 md:py-3.5 text-right whitespace-nowrap">
+                              <td className="px-3 py-3 text-right whitespace-nowrap">
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -2723,7 +2725,7 @@ export default function PagamentosRecebidosTab({
             animate={{ marginRight: 0, opacity: 1 }}
             exit={{ marginRight: -380, opacity: 0 }}
             transition={{ type: "spring", bounce: 0.25, duration: 0.5 }}
-            className="hidden md:flex relative z-40 w-[380px] bg-[#0c0c0c] border-l border-[#1a1a1a] flex-col shrink-0 shadow-[0_0_40px_rgba(0,0,0,0.5)]"
+            className="hidden md:flex absolute inset-y-0 right-0 xl:relative z-40 w-[360px] xl:w-[380px] h-full min-h-0 bg-[#0c0c0c] border-l border-[#1a1a1a] flex-col shrink-0 shadow-[0_0_40px_rgba(0,0,0,0.5)]"
           >
             {rightPanel === "nova" || rightPanel === "editar"
               ? renderFormPanel()

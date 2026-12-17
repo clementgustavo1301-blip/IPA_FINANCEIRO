@@ -175,6 +175,26 @@
   height: 0px;
 }
 
+/* Visible subtle horizontal scrollbar for wide data tables */
+.table-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+.table-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+.table-scroll::-webkit-scrollbar:horizontal {
+  height: 6px;
+}
+.table-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+}
+.table-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.6);
+}
+
 /* Hide scrollbar completely on specific elements */
 .no-scrollbar {
   -ms-overflow-style: none;
