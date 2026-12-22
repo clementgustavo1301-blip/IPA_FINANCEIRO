@@ -45,6 +45,7 @@ interface PagamentoRecebido {
   tipoPagador: TipoPagador;
   pagadorNome?: string;
   pagadorCpf?: string;
+  pagadorCnpj?: string;
   formaPagamento: FormaPagamento;
   pagadora: string;
   empresasList: string[];
@@ -93,6 +94,15 @@ const FORMAS_PAGAMENTO: { id: FormaPagamento; label: string }[] = [
   { id: "debito", label: "Débito" },
   { id: "dinheiro", label: "Dinheiro" },
 ];
+
+function formatCnpjMask(val: string): string {
+  const digits = val.replace(/\D/g, "").slice(0, 14);
+  return digits
+    .replace(/^(\d{2})(\d)/, "$1.$2")
+    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d)/, ".$1/$2")
+    .replace(/(\d{4})(\d)/, "$1-$2");
+}
 
 function formatFormaPagamento(forma?: string): string {
   switch (forma) {
@@ -348,6 +358,7 @@ export default function PagamentosRecebidosTab({
   const [formTipoPagador, setFormTipoPagador] = useState<TipoPagador>("juridica");
   const [formPagadorNome, setFormPagadorNome] = useState("");
   const [formPagadorCpf, setFormPagadorCpf] = useState("");
+  const [formPagadorCnpj, setFormPagadorCnpj] = useState("");
   const [formFormaPagamento, setFormFormaPagamento] = useState<FormaPagamento>("pix");
   const [formStatusFinanceiro, setFormStatusFinanceiro] = useState<"Recebido" | "Pendente">("Recebido");
   const [formEstado, setFormEstado] = useState("RN");
@@ -435,6 +446,7 @@ export default function PagamentosRecebidosTab({
           tipoPagador,
           pagadorNome: s.pagador_nome || undefined,
           pagadorCpf: s.pagador_cpf || undefined,
+          pagadorCnpj: s.pagador_cnpj || undefined,
           formaPagamento: (s.forma_pagamento as FormaPagamento) || "pix",
           pagadora: pagadoraLabel,
           empresasList,
@@ -555,6 +567,7 @@ export default function PagamentosRecebidosTab({
           normalize(r.pagadora).includes(query) ||
           normalize(r.pagadorNome).includes(query) ||
           normalize(r.pagadorCpf).includes(query) ||
+          normalize(r.pagadorCnpj).includes(query) ||
           r.empresasList.some((emp) => normalize(emp).includes(query));
         const matchesColab = r.colaboradoresList.some((c) => normalize(c).includes(query));
         const matchesObs = normalize(r.observacao).includes(query);
@@ -633,6 +646,7 @@ export default function PagamentosRecebidosTab({
     setFormTipoPagador("juridica");
     setFormPagadorNome("");
     setFormPagadorCpf("");
+    setFormPagadorCnpj("");
     setFormFormaPagamento("pix");
     setFormStatusFinanceiro("Recebido");
     setFormPagadoras([]);
@@ -690,6 +704,7 @@ export default function PagamentosRecebidosTab({
       setFormTipoPagador(current.tipoPagador);
       setFormPagadorNome(current.pagadorNome || (current.tipoPagador === "fisica" ? current.pagadora : ""));
       setFormPagadorCpf(current.pagadorCpf || "");
+      setFormPagadorCnpj(current.pagadorCnpj || "");
       setFormFormaPagamento(current.formaPagamento || "pix");
       setFormStatusFinanceiro(current.statusFinanceiro === "Pendente" ? "Pendente" : "Recebido");
       setFormPagadoras(
@@ -815,6 +830,13 @@ export default function PagamentosRecebidosTab({
                 empresa_pagadora_id: finalEmpresaId,
                 pagador_nome: formTipoPagador === "fisica" ? formPagadorNome.trim() : null,
                 pagador_cpf: formTipoPagador === "fisica" ? formPagadorCpf.trim() || null : null,
+                ...(formTipoPagador === "fisica"
+                  ? formPagadorCnpj.trim() || current.pagadorCnpj
+                    ? { pagador_cnpj: formPagadorCnpj.trim() || null }
+                    : {}
+                  : current.pagadorCnpj
+                  ? { pagador_cnpj: null }
+                  : {}),
                 forma_pagamento: formFormaPagamento,
                 estado: finalEstado,
                 cidade: finalCidade,
@@ -870,6 +892,9 @@ export default function PagamentosRecebidosTab({
               empresa_pagadora_id: finalEmpresaId,
               pagador_nome: formTipoPagador === "fisica" ? formPagadorNome.trim() : null,
               pagador_cpf: formTipoPagador === "fisica" ? formPagadorCpf.trim() || null : null,
+              ...(formTipoPagador === "fisica" && formPagadorCnpj.trim()
+                ? { pagador_cnpj: formPagadorCnpj.trim() }
+                : {}),
               forma_pagamento: formFormaPagamento,
               estado: finalEstado,
               cidade: finalCidade,
@@ -932,7 +957,11 @@ export default function PagamentosRecebidosTab({
         closePanel();
       } catch (err: any) {
         const msg = err.message || "";
-        if (
+        if (msg.includes("pagador_cnpj")) {
+          alert(
+            "Execute o script INSTALL_SUPABASE_13_RECEBIMENTOS_CNPJ_PF.sql no SQL Editor do Supabase para habilitar o campo CNPJ em Pessoa Física."
+          );
+        } else if (
           msg.includes("tipo_pagador") ||
           msg.includes("forma_pagamento") ||
           msg.includes("pagador_nome") ||
@@ -954,6 +983,7 @@ export default function PagamentosRecebidosTab({
       formPagadoras,
       formPagadorNome,
       formPagadorCpf,
+      formPagadorCnpj,
       formFormaPagamento,
       formStatusFinanceiro,
       empresas,
@@ -1308,16 +1338,29 @@ export default function PagamentosRecebidosTab({
                   className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
                 />
               </div>
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-[#999]">CPF (opcional)</label>
-                <input
-                  type="text"
-                  value={formPagadorCpf}
-                  onChange={(e) => setFormPagadorCpf(e.target.value)}
-                  placeholder="000.000.000-00"
-                  maxLength={14}
-                  className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-[#999]">CPF (opcional)</label>
+                  <input
+                    type="text"
+                    value={formPagadorCpf}
+                    onChange={(e) => setFormPagadorCpf(e.target.value)}
+                    placeholder="000.000.000-00"
+                    maxLength={14}
+                    className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-[#999]">CNPJ (opcional)</label>
+                  <input
+                    type="text"
+                    value={formPagadorCnpj}
+                    onChange={(e) => setFormPagadorCnpj(formatCnpjMask(e.target.value))}
+                    placeholder="00.000.000/0000-00"
+                    maxLength={18}
+                    className="w-full bg-[#080808] border border-[#1a1a1a] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-[12px] text-[#ccc] placeholder:text-[#333] outline-none transition-colors"
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -1633,6 +1676,9 @@ export default function PagamentosRecebidosTab({
                   />
                   {selectedReq.pagadorCpf && (
                     <MetaRow icon={<FileText size={14} />} label="CPF" value={selectedReq.pagadorCpf} />
+                  )}
+                  {selectedReq.pagadorCnpj && (
+                    <MetaRow icon={<Building2 size={14} />} label="CNPJ" value={selectedReq.pagadorCnpj} />
                   )}
                 </>
               ) : selectedReq.empresasList.length > 1 ? (
@@ -2206,7 +2252,7 @@ export default function PagamentosRecebidosTab({
                       setSearchQuery(e.target.value);
                       setCurrentPage(1);
                     }}
-                    placeholder="Pesquisar pagador, serviço, CPF ou #ID..."
+                    placeholder="Pesquisar pagador, serviço, CPF, CNPJ ou #ID..."
                     className="w-full bg-[#080808] border border-[#222] focus:border-[#3B82F6] rounded-lg pl-8 pr-7 py-1.5 text-[11px] text-[#ddd] placeholder:text-[#555] outline-none transition-colors"
                   />
                   {searchQuery && (
